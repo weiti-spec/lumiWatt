@@ -1,0 +1,50 @@
+# LumiWatt Wiki — Index
+
+Stand: 2026-12-29 · Version: `0.1.0`
+
+## Architektur
+
+- `src/core/` — Plattformunabhängige Kernlogik (kein `Arduino.h`, feste Puffer, `enum class` Error-Codes, sprachneutrale i18n-Keys):
+  - `crc32.*` — IEEE-802.3-CRC32, SML-1.04-CRC-16/X-25, SHA-256-Hex-Helpers
+  - `time_utils.*` — UTC-ISO-8601-Formatierung (`null` bei nicht synchronisierter Uhr) & 15-Minuten-Buckets
+  - `provisioning.*` — Gepackter 151-Byte-Block `LUMIWATT_WIFI_V1`
+  - `config.*` — Ping-Pong-Config-Storage (`0x0F7000–0x0F8FFF`), `schemaVersion`-Migration, Startpriorität, Power-Cycle-Reset
+  - `history.*` — 24h-Ringpuffer (96 × 15 min) als 2×4-KB-Append-Log (`0x0F9000–0x0FAFFF`)
+  - `meter_profiles.*` — Deklarative Zählerprofil-Tabelle (Referenz: `iskra_mt631`)
+  - `sml_parser.*` / `d0_parser.*` — Streaming-Parser für SML 1.04 und IEC 62056-21 (D0)
+  - `ring_logger.*` — Statischer RAM-Ringpuffer (48 Einträge, 0 Heap-Fragmentierung)
+- `src/hal/` — ESP8266-Hardwareadapter (`EspFlashStorage`, `IrPort` inkl. PIN-State-Machine & 5s-Raw-Capture, `WifiManager` inkl. Backup-AP & mDNS/UTC-NTP, `SyslogClient`)
+- `src/net/` — `WebServerApp`, `MqttHaClient` (dynamische TLS-Allokation), `OtaManager` (1-/2-Stufen-OTA)
+- `src/web/` — Zero-Graphics-SPA (HTML5 `<canvas>`), `i18n/{de,en,fr,es,it}.json`, gebündelt per `scripts/build_web.py`
+- `updater/` — Sprachneutrales `lumiwatt-updater.bin` für 2-Stufen-OTA mit Recovery-AP-Fallback
+
+## 1-MB-Flash-Layout (`ld/lumiwatt_1m.ld`)
+
+| Bereich | Größe | Zweck |
+| :--- | ---: | :--- |
+| `0x000000 – 0x000FFF` | 4 KB | eboot Bootloader |
+| `0x001000 – 0x0F6FFF` | 984 KB | Firmware & OTA-Staging |
+| `0x0F7000 – 0x0F8FFF` | 8 KB | Config-Storage (2× 4 KB Ping-Pong + CRC32) |
+| `0x0F9000 – 0x0FAFFF` | 8 KB | 24h-History-Storage (2× 4 KB Append-Log) |
+| `0x0FB000 – 0x0FFFFF` | 20 KB | ESP8266 SDK / RF-Kalibrierung |
+
+## Befehle
+
+```sh
+python scripts/test_i18n.py
+pio test -e native
+pio run -e esp01s_de -e esp01s_en -e esp01s_fr -e esp01s_es -e esp01s_it -e esp01s_updater
+python scripts/check_sizes.py
+python scripts/test_patcher.py
+```
+
+## Neues Zählerprofil hinzufügen
+
+1. Neuen Eintrag in `src/core/meter_profiles.cpp` ergänzen (`id`, `nameKey`, Protokoll, Baudrate, Framing, OBIS-Codes, `PinTiming`, `pinHintKey`).
+2. `nameKey` (und ggf. `pinHintKey`) in **allen fünf** Sprachdateien `src/web/i18n/{de,en,fr,es,it}.json` ergänzen.
+3. `<option>` in `src/web/index.html` hinzufügen und `python scripts/test_i18n.py` sowie `pio test -e native` ausführen.
+
+## Verweise
+
+- [Konzept v3](../concept/conzept_v.3.md)
+- [ADR-0001: Projektstandards](../adr/ADR-0001-projektstandards.md)

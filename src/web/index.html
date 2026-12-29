@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>LumiWatt</title>
+  <style>/*__LUMIWATT_CSS__*/</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1 id="device-title" data-i18n="app.title">LumiWatt</h1>
+      <span class="subtitle" data-i18n="app.subtitle"></span>
+    </div>
+    <nav class="tabs" aria-label="Navigation">
+      <button type="button" class="tab active" data-tab="dashboard" data-i18n="nav.dashboard"></button>
+      <button type="button" class="tab" data-tab="logs" data-i18n="nav.logs"></button>
+      <button type="button" class="tab" data-tab="settings" data-i18n="nav.settings"></button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- DASHBOARD -->
+    <section id="view-dashboard" class="view active">
+      <div class="status-grid">
+        <div class="status-card" id="st-meter">
+          <span class="label" data-i18n="status.meter"></span>
+          <strong class="value" id="st-meter-val">—</strong>
+          <small id="st-meter-sub"></small>
+        </div>
+        <div class="status-card" id="st-wifi">
+          <span class="label" data-i18n="status.wifi"></span>
+          <strong class="value" id="st-wifi-val">—</strong>
+          <small id="st-wifi-sub"></small>
+        </div>
+        <div class="status-card" id="st-mqtt">
+          <span class="label" data-i18n="status.mqtt"></span>
+          <strong class="value" id="st-mqtt-val">—</strong>
+          <small id="st-mqtt-sub"></small>
+        </div>
+        <div class="status-card" id="st-sys">
+          <span class="label" data-i18n="status.system"></span>
+          <strong class="value" id="st-sys-val">—</strong>
+          <small id="st-sys-sub"></small>
+        </div>
+      </div>
+
+      <div id="pin-warning" class="alert warn" hidden data-i18n="meter.warn.pin_or_inf_inactive"></div>
+
+      <article class="card hero">
+        <span class="label" data-i18n="dashboard.power_now"></span>
+        <div class="hero-row">
+          <span id="live-power" class="hero-value">—</span>
+          <span class="hero-unit">W</span>
+        </div>
+        <span id="live-power-dir" class="badge">—</span>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <span class="label" data-i18n="dashboard.import_total"></span>
+            <div class="kpi"><span id="total-import">—</span> <small>kWh</small></div>
+          </div>
+          <span class="muted" data-i18n="dashboard.chart_24h"></span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-import" height="170"></canvas>
+          <div id="tip-import" class="chart-tip" hidden></div>
+        </div>
+      </article>
+
+      <article class="card" id="export-card">
+        <div class="card-head">
+          <div>
+            <span class="label" data-i18n="dashboard.export_total"></span>
+            <div class="kpi"><span id="total-export">—</span> <small>kWh</small></div>
+          </div>
+          <button type="button" class="btn small ghost" id="toggle-export" data-i18n="dashboard.chart_toggle_export"></button>
+        </div>
+        <div id="export-chart-body" class="chart-wrap">
+          <canvas id="chart-export" height="170"></canvas>
+          <div id="tip-export" class="chart-tip" hidden></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- LOGS & DIAGNOSTICS -->
+    <section id="view-logs" class="view">
+      <article class="card">
+        <div class="card-head">
+          <h2 data-i18n="logs.title"></h2>
+          <div class="btn-row">
+            <select id="log-filter" aria-label="Log level filter">
+              <option value="0">ERROR</option>
+              <option value="1">WARN</option>
+              <option value="2">INFO</option>
+              <option value="3" selected>DEBUG</option>
+            </select>
+            <button type="button" class="btn small" id="btn-refresh-logs" data-i18n="common.refresh"></button>
+            <button type="button" class="btn small" id="btn-export-logs" data-i18n="common.export_txt"></button>
+          </div>
+        </div>
+        <p class="muted"><span data-i18n="logs.reset_reason"></span>: <strong id="reset-reason">—</strong></p>
+        <pre id="log-output" class="log-box">—</pre>
+      </article>
+
+      <article class="card">
+        <h2 data-i18n="logs.ir_capture_title"></h2>
+        <p class="muted" data-i18n="logs.ir_capture_desc"></p>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="btn-ir-capture" data-i18n="logs.ir_capture_start"></button>
+          <button type="button" class="btn" id="btn-ir-copy" data-i18n="common.copy"></button>
+        </div>
+        <pre id="ir-raw-output" class="log-box">—</pre>
+      </article>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="view-settings" class="view">
+      <form id="settings-form" novalidate>
+        <article class="card">
+          <h2 data-i18n="settings.identity.title"></h2>
+          <div class="field">
+            <label for="cfg-deviceName" data-i18n="settings.identity.name"></label>
+            <input id="cfg-deviceName" type="text" maxlength="32" required data-error="err-deviceName">
+            <div id="err-deviceName" class="error-msg" data-i18n="validation.required"></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2 data-i18n="settings.wifi.title"></h2>
+            <button type="button" class="btn small" id="btn-wifi-scan" data-i18n="settings.wifi.scan"></button>
+          </div>
+          <div id="wifi-scan-list" class="scan-list" hidden></div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="cfg-wifiSsid" data-i18n="settings.wifi.ssid"></label>
+              <input id="cfg-wifiSsid" type="text" maxlength="32" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="cfg-wifiPass" data-i18n="settings.wifi.password"></label>
+              <span class="hint" data-i18n="settings.wifi.password_keep"></span>
+              <input id="cfg-wifiPass" type="password" maxlength="64" autocomplete="new-password">
+            </div>
+          </div>
+          <label class="check"><input id="cfg-wifiStaticIp" type="checkbox"> <span data-i18n="settings.wifi.static_ip"></span></label>
+          <div id="static-ip-fields" class="grid-2" hidden>
+            <div class="field"><label for="cfg-ip" data-i18n="settings.wifi.ip"></label><input id="cfg-ip" type="text" placeholder="192.168.1.50"></div>
+            <div class="field"><label for="cfg-gateway" data-i18n="settings.wifi.gateway"></label><input id="cfg-gateway" type="text" placeholder="192.168.1.1"></div>
+            <div class="field"><label for="cfg-subnet" data-i18n="settings.wifi.subnet"></label><input id="cfg-subnet" type="text" placeholder="255.255.255.0"></div>
+            <div class="field"><label for="cfg-dns" data-i18n="settings.wifi.dns"></label><input id="cfg-dns" type="text" placeholder="192.168.1.1"></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label for="cfg-apSsid" data-i18n="settings.wifi.ap_ssid"></label><input id="cfg-apSsid" type="text" maxlength="32" required></div>
+            <div class="field">
+              <label for="cfg-apPass" data-i18n="settings.wifi.ap_pass"></label>
+              <input id="cfg-apPass" type="password" maxlength="64" pattern=".{0}|.{8,64}" data-error="err-apPass">
+              <div id="err-apPass" class="error-msg" data-i18n="validation.ap_pass"></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2 data-i18n="settings.meter.title"></h2>
+          <div class="field">
+            <label for="cfg-meterProfileId" data-i18n="settings.meter.profile"></label>
+            <select id="cfg-meterProfileId">
+              <option value="auto_sml" data-i18n="meter.profile.auto_sml"></option>
+              <option value="iskra_mt631" data-i18n="meter.profile.iskra_mt631"></option>
+              <option value="ebz_dd3" data-i18n="meter.profile.ebz_dd3"></option>
+              <option value="easymeter_q3a" data-i18n="meter.profile.easymeter_q3a"></option>
+              <option value="landis_e320" data-i18n="meter.profile.landis_e320"></option>
+              <option value="logarex_lk13" data-i18n="meter.profile.logarex_lk13"></option>
+              <option value="holley_dtz541" data-i18n="meter.profile.holley_dtz541"></option>
+              <option value="d0_generic" data-i18n="meter.profile.d0_generic"></option>
+              <option value="custom" data-i18n="meter.profile.custom"></option>
+            </select>
+          </div>
+          <label class="check"><input id="cfg-hideExportInUi" type="checkbox"> <span data-i18n="settings.meter.hide_export"></span></label>
+          <details>
+            <summary data-i18n="settings.meter.expert"></summary>
+            <div class="grid-2">
+              <div class="field">
+                <label for="cfg-customProtocol" data-i18n="settings.meter.protocol"></label>
+                <select id="cfg-customProtocol"><option value="0">SML</option><option value="1">D0</option></select>
+              </div>
+              <div class="field"><label for="cfg-customBaud" data-i18n="settings.meter.baud"></label><input id="cfg-customBaud" type="number" min="300" max="115200"></div>
+              <div class="field"><label for="cfg-obisImport" data-i18n="settings.meter.obis_import"></label><input id="cfg-obisImport" type="text"></div>
+              <div class="field"><label for="cfg-obisExport" data-i18n="settings.meter.obis_export"></label><input id="cfg-obisExport" type="text"></div>
+              <div class="field"><label for="cfg-obisPower" data-i18n="settings.meter.obis_power"></label><input id="cfg-obisPower" type="text"></div>
+            </div>
+            <label class="check"><input id="cfg-irTxInvert" type="checkbox"> <span data-i18n="settings.meter.ir_invert"></span></label>
+          </details>
+        </article>
+
+        <article class="card">
+          <h2 data-i18n="settings.mqtt.title"></h2>
+          <label class="check"><input id="cfg-mqttEnabled" type="checkbox"> <span data-i18n="settings.mqtt.enabled"></span></label>
+          <div class="grid-2">
+            <div class="field"><label for="cfg-mqttHost" data-i18n="settings.mqtt.host"></label><input id="cfg-mqttHost" type="text" maxlength="64"></div>
+            <div class="field"><label for="cfg-mqttPort" data-i18n="settings.mqtt.port"></label><input id="cfg-mqttPort" type="number" min="1" max="65535"></div>
+            <div class="field"><label for="cfg-mqttUser" data-i18n="settings.mqtt.user"></label><input id="cfg-mqttUser" type="text" maxlength="32"></div>
+            <div class="field"><label for="cfg-mqttPass" data-i18n="settings.mqtt.pass"></label><input id="cfg-mqttPass" type="password" maxlength="64" autocomplete="new-password"></div>
+            <div class="field"><label for="cfg-mqttBaseTopic" data-i18n="settings.mqtt.base_topic"></label><input id="cfg-mqttBaseTopic" type="text" maxlength="48"></div>
+            <div class="field"><label for="cfg-mqttIntervalSec" data-i18n="settings.mqtt.interval"></label><input id="cfg-mqttIntervalSec" type="number" min="1" max="3600"></div>
+          </div>
+          <label class="check"><input id="cfg-mqttRetain" type="checkbox"> <span data-i18n="settings.mqtt.retain"></span></label>
+          <label class="check"><input id="cfg-haDiscoveryEnabled" type="checkbox"> <span data-i18n="settings.mqtt.ha_enabled"></span></label>
+          <div class="field"><label for="cfg-haDiscoveryPrefix" data-i18n="settings.mqtt.ha_prefix"></label><input id="cfg-haDiscoveryPrefix" type="text" maxlength="32"></div>
+          <label class="check"><input id="cfg-mqttTlsEnabled" type="checkbox"> <span data-i18n="settings.mqtt.tls_enabled"></span></label>
+          <div id="mqtt-tls-fields" hidden>
+            <label class="check"><input id="cfg-mqttTlsInsecure" type="checkbox"> <span data-i18n="settings.mqtt.tls_insecure"></span></label>
+            <div class="field"><label for="cfg-mqttTlsFingerprint" data-i18n="settings.mqtt.tls_fingerprint"></label><input id="cfg-mqttTlsFingerprint" type="text" maxlength="64"></div>
+            <div class="field"><label for="cfg-mqttCaCert" data-i18n="settings.mqtt.tls_ca"></label><textarea id="cfg-mqttCaCert" rows="4" maxlength="1535"></textarea></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2 data-i18n="settings.log.title"></h2>
+          <div class="grid-2">
+            <div class="field">
+              <label for="cfg-logLevel" data-i18n="settings.log.level"></label>
+              <select id="cfg-logLevel"><option value="0">ERROR</option><option value="1">WARN</option><option value="2">INFO</option><option value="3">DEBUG</option></select>
+            </div>
+            <div class="field"><label for="cfg-syslogHost" data-i18n="settings.log.syslog_host"></label><input id="cfg-syslogHost" type="text" maxlength="64"></div>
+            <div class="field"><label for="cfg-syslogPort" data-i18n="settings.log.syslog_port"></label><input id="cfg-syslogPort" type="number" min="1" max="65535"></div>
+          </div>
+          <label class="check"><input id="cfg-syslogEnabled" type="checkbox"> <span data-i18n="settings.log.syslog_enabled"></span></label>
+        </article>
+
+        <article class="card">
+          <h2 data-i18n="settings.ota.title"></h2>
+          <div class="grid-2">
+            <div class="field">
+              <label for="cfg-otaMode" data-i18n="settings.ota.mode"></label>
+              <select id="cfg-otaMode">
+                <option value="0" data-i18n="settings.ota.mode_off"></option>
+                <option value="1" data-i18n="settings.ota.mode_notify"></option>
+                <option value="2" data-i18n="settings.ota.mode_auto"></option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cfg-otaTargetLang" data-i18n="settings.ota.target_lang"></label>
+              <select id="cfg-otaTargetLang">
+                <option value="de">Deutsch (de)</option>
+                <option value="en">English (en)</option>
+                <option value="fr">Français (fr)</option>
+                <option value="es">Español (es)</option>
+                <option value="it">Italiano (it)</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn" id="btn-ota-check" data-i18n="settings.ota.check"></button>
+            <button type="button" class="btn primary" id="btn-ota-install" data-i18n="settings.ota.install" hidden></button>
+          </div>
+          <p id="ota-status" class="muted"></p>
+        </article>
+
+        <div class="sticky-save">
+          <button type="submit" class="btn primary" data-i18n="common.save"></button>
+        </div>
+      </form>
+
+      <article class="card">
+        <h2 data-i18n="settings.pin.title"></h2>
+        <p class="muted" data-i18n="settings.pin.desc"></p>
+        <p id="pin-hint" class="alert info"></p>
+        <form id="pin-form" class="inline-form" novalidate>
+          <div class="field">
+            <label for="pin-input" data-i18n="settings.pin.input"></label>
+            <input id="pin-input" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required data-error="err-pin">
+            <div id="err-pin" class="error-msg" data-i18n="validation.pin_digits"></div>
+          </div>
+          <label class="check"><input id="pin-inf" type="checkbox" checked> <span data-i18n="settings.pin.enable_inf"></span></label>
+          <button type="submit" class="btn primary" data-i18n="settings.pin.send"></button>
+        </form>
+      </article>
+
+      <article class="card">
+        <h2 data-i18n="settings.ota.manual_title"></h2>
+        <form id="ota-upload-form" class="inline-form">
+          <input id="ota-file" type="file" accept=".bin" required>
+          <button type="submit" class="btn" data-i18n="settings.ota.manual_upload"></button>
+        </form>
+      </article>
+
+      <article class="card danger-zone">
+        <h2 data-i18n="settings.reset.title"></h2>
+        <div class="btn-row">
+          <button type="button" class="btn" id="btn-reboot" data-i18n="settings.reset.reboot"></button>
+          <button type="button" class="btn danger" id="btn-factory-open" data-i18n="settings.reset.factory"></button>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <dialog id="factory-dialog" aria-labelledby="factory-dialog-title">
+    <h1 id="factory-dialog-title" data-i18n="reset.dialog.title"></h1>
+    <p data-i18n="reset.dialog.body"></p>
+    <form method="dialog" class="dialog-actions">
+      <button value="cancel" class="btn" autofocus data-i18n="common.cancel"></button>
+      <button value="confirm" class="btn danger" data-i18n="reset.dialog.confirm"></button>
+    </form>
+  </dialog>
+
+  <div id="sr-announcer" aria-live="polite" class="visually-hidden"></div>
+
+  <script>window.__LW_LANG__="/*__LUMIWATT_LANG__*/";window.__LW_I18N__=/*__LUMIWATT_I18N__*/;</script>
+  <script>/*__LUMIWATT_JS__*/</script>
+</body>
+</html>

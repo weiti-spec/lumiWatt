@@ -1,0 +1,59 @@
+#ifndef LUMIWATT_CORE_ERROR_CODES_H
+#define LUMIWATT_CORE_ERROR_CODES_H
+
+#include <stdint.h>
+
+namespace lumiwatt {
+
+enum class ErrorCode : uint8_t {
+    Ok = 0,
+    InvalidArgument,
+    CrcMismatch,
+    StorageIoFailed,
+    StorageOutOfBounds,
+    SchemaUnsupported,
+    SmlCrcInvalid,
+    SmlMalformed,
+    SmlFrameOverflow,
+    D0Malformed,
+    WifiTimeout,
+    WifiUnavailable,
+    OtaInvalidManifest,
+    OtaSha256Mismatch,
+    OtaTooLarge,
+    OtaHttpFailed,
+    PinInvalid,
+    PinBusy,
+    MqttConnectFailed,
+    FactoryResetConfirmRequired
+};
+
+constexpr const char* errorKey(ErrorCode code) {
+    switch (code) {
+        case ErrorCode::Ok:                          return "common.ok";
+        case ErrorCode::InvalidArgument:             return "error.invalid_argument";
+        case ErrorCode::CrcMismatch:                 return "error.crc_mismatch";
+        case ErrorCode::StorageIoFailed:             return "storage.error.io_failed";
+        case ErrorCode::StorageOutOfBounds:          return "storage.error.out_of_bounds";
+        case ErrorCode::SchemaUnsupported:           return "storage.error.schema_unsupported";
+        case ErrorCode::SmlCrcInvalid:               return "meter.error.sml_crc_invalid";
+        case ErrorCode::SmlMalformed:                return "meter.error.sml_malformed";
+        case ErrorCode::SmlFrameOverflow:            return "meter.error.sml_overflow";
+        case ErrorCode::D0Malformed:                 return "meter.error.d0_malformed";
+        case ErrorCode::WifiTimeout:                 return "wifi.error.connect_timeout";
+        case ErrorCode::WifiUnavailable:             return "wifi.error.unavailable";
+        case ErrorCode::OtaInvalidManifest:          return "ota.error.invalid_manifest";
+        case ErrorCode::OtaSha256Mismatch:           return "ota.error.sha256_mismatch";
+        case ErrorCode::OtaTooLarge:                 return "ota.error.too_large";
+        case ErrorCode::OtaHttpFailed:               return "ota.error.http_failed";
+        case ErrorCode::PinInvalid:                  return "pin.error.invalid";
+        case ErrorCode::PinBusy:                     return "pin.error.busy";
+        case ErrorCode::MqttConnectFailed:           return "mqtt.error.connect_failed";
+        case ErrorCode::FactoryResetConfirmRequired: return "reset.error.confirm_required";
+    }
+    return "error.unknown";
+}
+
+} // namespace lumiwatt
+
+#endif // LUMIWATT_CORE_ERROR_CODES_H

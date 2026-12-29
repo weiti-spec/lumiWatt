@@ -1,0 +1,288 @@
+#include <unity.h>
+#include <string.h>
+#include <vector>
+
+#include "core/config.h"
+#include "core/crc32.h"
+#include "core/d0_parser.h"
+#include "core/history.h"
+#include "core/meter_profiles.h"
+#include "core/provisioning.h"
+#include "core/ring_logger.h"
+#include "core/sml_parser.h"
+#include "core/time_utils.h"
+
+using namespace lumiwatt;
+
+class MockFlash : public IBlockStorage {
+public:
+    MockFlash() {
+        mem_.assign(FLASH_USER_DATA_END - FLASH_USER_DATA_START, 0xFF);
+    }
+    bool read(uint32_t offset, uint8_t* buf, size_t len) override {
+        if (!inRange(offset, len)) return false;
+        memcpy(buf, &mem_[offset - FLASH_USER_DATA_START], len);
+        return true;
+    }
+    bool write(uint32_t offset, const uint8_t* buf, size_t len) override {
+        if (!inRange(offset, len)) return false;
+        const size_t base = offset - FLASH_USER_DATA_START;
+        for (size_t i = 0; i < len; ++i) {
+            // Simulate NOR flash 1->0 bit programming
+            mem_[base + i] &= buf[i];
+        }
+        return true;
+    }
+    bool eraseSector(uint32_t offset) override {
+        if (!inRange(offset, LW_FLASH_SECTOR_SIZE)) return false;
+        memset(&mem_[offset - FLASH_USER_DATA_START], 0xFF, LW_FLASH_SECTOR_SIZE);
+        return true;
+    }
+    void corruptByte(uint32_t offset) {
+        if (inRange(offset, 1)) mem_[offset - FLASH_USER_DATA_START] ^= 0x55;
+    }
+private:
+    bool inRange(uint32_t offset, size_t len) const {
+        return offset >= FLASH_USER_DATA_START &&
+               offset < FLASH_USER_DATA_END &&
+               len <= (FLASH_USER_DATA_END - offset);
+    }
+    std::vector<uint8_t> mem_;
+};
+
+// Build a synthetic SML 1.04 frame with real CRC-16/X-25 containing given list entries.
+static std::vector<uint8_t> makeSmlEntry(const uint8_t obis[6], uint8_t unit, int8_t scaler, int32_t value) {
+    std::vector<uint8_t> e;
+    e.push_back(0x77); // list of 7
+    e.push_back(0x07); // octet string len 6
+    e.insert(e.end(), obis, obis + 6);
+    e.push_back(0x01); // status empty
+    e.push_back(0x01); // valTime empty
+    e.push_back(0x62); e.push_back(unit); // uint8 unit
+    e.push_back(0x52); e.push_back(static_cast<uint8_t>(scaler)); // int8 scaler
+    // int32 value (big-endian)
+    e.push_back(0x55);
+    e.push_back(static_cast<uint8_t>((value >> 24) & 0xFF));
+    e.push_back(static_cast<uint8_t>((value >> 16) & 0xFF));
+    e.push_back(static_cast<uint8_t>((value >> 8) & 0xFF));
+    e.push_back(static_cast<uint8_t>(value & 0xFF));
+    e.push_back(0x01); // valueSignature empty
+    return e;
+}
+
+static std::vector<uint8_t> wrapSmlFrame(const std::vector<uint8_t>& body) {
+    std::vector<uint8_t> f = {0x1B,0x1B,0x1B,0x1B, 0x01,0x01,0x01,0x01};
+    // Outer SML list wrapping entries
+    f.push_back(0x71);
+    f.insert(f.end(), body.begin(), body.end());
+    uint8_t fill = static_cast<uint8_t>((4 - (body.size() + 1) % 4) % 4);
+    for (uint8_t i = 0; i < fill; ++i) f.push_back(0x00);
+    f.push_back(0x1B); f.push_back(0x1B); f.push_back(0x1B); f.push_back(0x1B);
+    f.push_back(0x1A);
+    f.push_back(fill);
+    uint16_t crc = crc16X25Calc(f.data(), f.size());
+    f.push_back(static_cast<uint8_t>(crc & 0xFF));
+    f.push_back(static_cast<uint8_t>((crc >> 8) & 0xFF));
+    return f;
+}
+
+void test_crc_vectors() {
+    const uint8_t* s = reinterpret_cast<const uint8_t*>("123456789");
+    TEST_ASSERT_EQUAL_HEX32(0xCBF43926UL, crc32Calc(s, 9));
+    TEST_ASSERT_EQUAL_HEX16(0x906EU, crc16X25Calc(s, 9));
+}
+
+void test_sha256_hex_validation() {
+    TEST_ASSERT_TRUE(isValidSha256Hex("0123456789abcdef0123456789abcdef0123456789abcdef0123456789ABCDEF"));
+    TEST_ASSERT_FALSE(isValidSha256Hex("1234"));
+    TEST_ASSERT_FALSE(isValidSha256Hex("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeg"));
+}
+
+void test_provisioning_block() {
+    ProvisioningBlock blk{};
+    memcpy(blk.magic, PROVISIONING_MAGIC, 16);
+    strcpy(blk.ssid, "MeinWLAN");
+    strcpy(blk.password, "Geheim1234");
+    strcpy(blk.deviceName, "Hauszaehler");
+    blk.crc32 = computeProvisioningCrc(blk);
+    TEST_ASSERT_TRUE(validateProvisioningBlock(blk));
+
+    blk.password[0] ^= 1;
+    TEST_ASSERT_FALSE(validateProvisioningBlock(blk));
+}
+
+void test_utc_iso8601() {
+    char buf[24];
+    TEST_ASSERT_FALSE(formatUtcIso8601(0, buf, sizeof(buf)));
+    TEST_ASSERT_TRUE(formatUtcIso8601(1709251199UL, buf, sizeof(buf))); // 2024-02-29T23:59:59Z (leap year)
+    TEST_ASSERT_EQUAL_STRING("2024-02-29T23:59:59Z", buf);
+    TEST_ASSERT_TRUE(formatUtcIso8601(1798574392UL, buf, sizeof(buf))); // 2026-12-29T19:59:52Z
+    TEST_ASSERT_EQUAL_STRING("2026-12-29T19:59:52Z", buf);
+}
+
+void test_sml_parser_iskra_and_crc() {
+    const uint8_t oImp[6] = {1,0,1,8,0,255};
+    const uint8_t oExp[6] = {1,0,2,8,0,255};
+    const uint8_t oPwr[6] = {1,0,16,7,0,255};
+
+    auto e1 = makeSmlEntry(oImp, 30, -1, 1234567); // 123.4567 kWh
+    auto e2 = makeSmlEntry(oExp, 30, -1, 45678);   // 4.5678 kWh
+    auto e3 = makeSmlEntry(oPwr, 27, 0, -450);     // -450 W export
+    std::vector<uint8_t> body;
+    body.push_back(0x73); // list of 3 entries
+    body.insert(body.end(), e1.begin(), e1.end());
+    body.insert(body.end(), e2.begin(), e2.end());
+    body.insert(body.end(), e3.begin(), e3.end());
+    auto frame = wrapSmlFrame(body);
+
+    SmlParser parser;
+    bool got = false;
+    for (uint8_t b : frame) got |= parser.feedByte(b, 1000);
+    TEST_ASSERT_TRUE(got);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 123.4567f, static_cast<float>(parser.reading().importKwh));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 4.5678f, static_cast<float>(parser.reading().exportKwh));
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, -450.0f, static_cast<float>(parser.reading().powerW));
+    TEST_ASSERT_FALSE(parser.reading().pinOrInfLikelyInactive);
+
+    // Corrupt CRC and verify rejection preserves valid reading
+    frame[frame.size() - 1] ^= 0xFF;
+    got = false;
+    for (uint8_t b : frame) got |= parser.feedByte(b, 2000);
+    TEST_ASSERT_FALSE(got);
+    TEST_ASSERT_EQUAL_UINT32(1, parser.reading().crcErrors);
+    TEST_ASSERT_EQUAL_UINT32(1, parser.reading().validFrames);
+}
+
+void test_sml_pin_inf_inactive_hint() {
+    const uint8_t oImp[6] = {1,0,1,8,0,255};
+    auto e1 = makeSmlEntry(oImp, 30, 3, 1234); // scaler 3 -> whole kWh only, no power
+    auto frame = wrapSmlFrame(e1);
+    SmlParser parser;
+    bool got = false;
+    for (uint8_t b : frame) got |= parser.feedByte(b, 1000);
+    TEST_ASSERT_TRUE(got);
+    TEST_ASSERT_TRUE(parser.reading().pinOrInfLikelyInactive);
+}
+
+void test_d0_parser() {
+    D0Parser d0;
+    const char* msg = "1-0:1.8.0*255(1234.567*kWh)\r\n1-0:2.8.0*255(12.340*kWh)\r\n1-0:16.7.0*255(0.450*kW)\r\n";
+    for (const char* p = msg; *p; ++p) d0.feedByte(static_cast<uint8_t>(*p), 500);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1234.567f, static_cast<float>(d0.reading().importKwh));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 12.340f, static_cast<float>(d0.reading().exportKwh));
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 450.0f, static_cast<float>(d0.reading().powerW));
+}
+
+void test_config_pingpong_and_powerloss() {
+    MockFlash flash;
+    ConfigStore store(flash);
+    TEST_ASSERT_FALSE(store.load());
+
+    strcpy(store.data().deviceName, "First");
+    TEST_ASSERT_TRUE(store.save());
+    TEST_ASSERT_EQUAL_UINT8(0, store.activeSector());
+
+    strcpy(store.data().deviceName, "Second");
+    TEST_ASSERT_TRUE(store.save());
+    TEST_ASSERT_EQUAL_UINT8(1, store.activeSector());
+
+    // Simulate power loss corrupting sector 1
+    flash.corruptByte(FLASH_CONFIG_SECTOR_1 + 20);
+    ConfigStore reload(flash);
+    TEST_ASSERT_TRUE(reload.load());
+    TEST_ASSERT_EQUAL_STRING("First", reload.data().deviceName);
+}
+
+void test_config_provisioning_priority_and_factory_reset() {
+    ProvisioningBlock blk{};
+    memcpy(blk.magic, PROVISIONING_MAGIC, 16);
+    strcpy(blk.ssid, "EmbeddedSSID");
+    strcpy(blk.password, "EmbeddedPass");
+    strcpy(blk.deviceName, "EmbeddedName");
+    blk.crc32 = computeProvisioningCrc(blk);
+
+    MockFlash flash;
+    ConfigStore store(flash);
+    store.load();
+    // 1. Virgin flash imports embedded block once
+    TEST_ASSERT_TRUE(store.applyProvisioningIfNeeded(blk));
+    TEST_ASSERT_EQUAL_STRING("EmbeddedSSID", store.data().wifiSsid);
+
+    // 2. Existing config wins over embedded block
+    strcpy(store.data().wifiSsid, "UserChanged");
+    store.save();
+    ConfigStore reload(flash);
+    reload.load();
+    TEST_ASSERT_FALSE(reload.applyProvisioningIfNeeded(blk));
+    TEST_ASSERT_EQUAL_STRING("UserChanged", reload.data().wifiSsid);
+
+    // 3. Factory reset blocks re-import
+    TEST_ASSERT_TRUE(reload.factoryReset());
+    TEST_ASSERT_FALSE(reload.applyProvisioningIfNeeded(blk));
+    TEST_ASSERT_EQUAL_STRING("", reload.data().wifiSsid);
+}
+
+void test_power_cycle_reset() {
+    MockFlash flash;
+    ConfigStore store(flash);
+    store.load();
+    strcpy(store.data().wifiSsid, "Home");
+    store.save();
+
+    for (int i = 0; i < 4; ++i) {
+        TEST_ASSERT_FALSE(store.handleQuickBootCounter());
+    }
+    TEST_ASSERT_TRUE(store.handleQuickBootCounter());
+    TEST_ASSERT_EQUAL_STRING("", store.data().wifiSsid);
+    TEST_ASSERT_EQUAL_UINT8(0, store.data().quickBootCount);
+}
+
+void test_history_buckets_and_append_rollover() {
+    MockFlash flash;
+    HistoryStore hist(flash);
+    hist.load();
+
+    const uint32_t t0 = 1798574400UL; // aligned UTC bucket
+    hist.recordReading(t0, 10, true, 100.0, true, 10.0, true, 200.0);
+    hist.recordReading(t0 + 300, 310, true, 100.25, true, 10.05, true, 400.0);
+    TEST_ASSERT_EQUAL_UINT16(250, hist.slots()[HISTORY_SLOTS - 1].importWh);
+    TEST_ASSERT_EQUAL_UINT16(50, hist.slots()[HISTORY_SLOTS - 1].exportWh);
+    TEST_ASSERT_EQUAL_INT16(300, hist.slots()[HISTORY_SLOTS - 1].avgPowerW);
+
+    // Roll over 15 saves across 2x4KB sectors (6 records per sector)
+    for (int i = 0; i < 15; ++i) {
+        TEST_ASSERT_TRUE(hist.save());
+    }
+    HistoryStore reload(flash);
+    TEST_ASSERT_TRUE(reload.load());
+    TEST_ASSERT_EQUAL_UINT32(15, reload.sequence());
+    TEST_ASSERT_EQUAL_UINT16(250, reload.slots()[HISTORY_SLOTS - 1].importWh);
+}
+
+void test_ring_logger() {
+    RingLogger log;
+    log.setMinLevel(LogLevel::Info);
+    log.log(LogLevel::Debug, LogModule::System, 0, 1, "hidden");
+    log.log(LogLevel::Info, LogModule::System, 0, 2, "visible");
+    TEST_ASSERT_EQUAL_UINT32(1, log.count());
+    LogEntry e{};
+    TEST_ASSERT_TRUE(log.getEntry(0, e));
+    TEST_ASSERT_EQUAL_STRING("visible", e.msg);
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(test_crc_vectors);
+    RUN_TEST(test_sha256_hex_validation);
+    RUN_TEST(test_provisioning_block);
+    RUN_TEST(test_utc_iso8601);
+    RUN_TEST(test_sml_parser_iskra_and_crc);
+    RUN_TEST(test_sml_pin_inf_inactive_hint);
+    RUN_TEST(test_d0_parser);
+    RUN_TEST(test_config_pingpong_and_powerloss);
+    RUN_TEST(test_config_provisioning_priority_and_factory_reset);
+    RUN_TEST(test_power_cycle_reset);
+    RUN_TEST(test_history_buckets_and_append_rollover);
+    RUN_TEST(test_ring_logger);
+    return UNITY_END();
+}

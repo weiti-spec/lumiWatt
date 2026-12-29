@@ -1,0 +1,94 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      - name: Check i18n completeness
+        run: python scripts/test_i18n.py
+
+      - name: Run native C++ unit tests
+        run: pio test -e native
+
+      - name: Build all 5 language firmwares and updater
+        run: pio run -e esp01s_de -e esp01s_en -e esp01s_fr -e esp01s_es -e esp01s_it -e esp01s_updater
+
+      - name: Check 1 MB Flash budget
+        run: python scripts/check_sizes.py
+
+      - name: Smoke-test Wi-Fi .bin patcher
+        run: python scripts/test_patcher.py
+
+      - name: Assemble .release/ and generate latest.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import datetime, hashlib, json, os, shutil
+          from pathlib import Path
+
+          tag = os.environ["TAG"]
+          ver = tag.lstrip("v")
+          out = Path("release_out") / ".release"
+          ver_dir = out / tag
+          ver_dir.mkdir(parents=True, exist_ok=True)
+
+          def add_bin(src: Path, dst_name: str) -> dict:
+              dst = ver_dir / dst_name
+              shutil.copy2(src, dst)
+              data = dst.read_bytes()
+              return {
+                  "path": f"{tag}/{dst_name}",
+                  "size": len(data),
+                  "sha256": hashlib.sha256(data).hexdigest(),
+              }
+
+          updater = add_bin(Path(".pio/build/esp01s_updater/firmware.bin"), "lumiwatt-updater.bin")
+          languages = {
+              lang: add_bin(Path(f".pio/build/esp01s_{lang}/firmware.bin"), f"lumiwatt-{lang}.bin")
+              for lang in ("de", "en", "fr", "es", "it")
+          }
+          manifest = {
+              "version": ver,
+              "releasedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "minUpdaterVersion": "0.1.0",
+              "updater": updater,
+              "languages": languages,
+              "releaseNotes": {
+                  "de": f"LumiWatt {tag}",
+                  "en": f"LumiWatt {tag}",
+                  "fr": f"LumiWatt {tag}",
+                  "es": f"LumiWatt {tag}",
+                  "it": f"LumiWatt {tag}",
+              },
+          }
+          (out / "latest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          PY
+
+      - name: Publish to releases branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan releases_tmp
+          git rm -rf .
+          cp -r release_out/.release .release
+          git add .release
+          git commit -m "Release ${{ github.ref_name }}"
+          git push -f origin releases_tmp:releases
