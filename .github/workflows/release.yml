@@ -12,9 +12,9 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -39,6 +39,7 @@ jobs:
       - name: Assemble .release/ and generate latest.json
         env:
           TAG: ${{ github.ref_name }}
+          STAGE_DIR: ${{ runner.temp }}/release_out
         run: |
           python - <<'PY'
           import datetime, hashlib, json, os, shutil
@@ -46,7 +47,7 @@ jobs:
 
           tag = os.environ["TAG"]
           ver = tag.lstrip("v")
-          out = Path("release_out") / ".release"
+          out = Path(os.environ["STAGE_DIR"]) / ".release"
           ver_dir = out / tag
           ver_dir.mkdir(parents=True, exist_ok=True)
 
@@ -83,12 +84,14 @@ jobs:
           PY
 
       - name: Publish to releases branch
+        env:
+          STAGE_DIR: ${{ runner.temp }}/release_out
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan releases_tmp
           git rm -rf .
-          cp -r release_out/.release .release
+          cp -r "${STAGE_DIR}/.release" .release
           git add .release
           git commit -m "Release ${{ github.ref_name }}"
           git push -f origin releases_tmp:releases
