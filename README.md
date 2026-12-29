@@ -9,6 +9,7 @@ LumiWatt ersetzt umständliche Tasmota-SML-Skripte durch eine übersichtliche Pl
 ## Geplante Kernfunktionen
 
 - **Zero-Graphics-Weboberfläche:** Schlanke, gecachte SPA mit reinen JSON-APIs; alle 24h-Diagramme werden direkt im Browser des Endanwenders (HTML5 `<canvas>`) gezeichnet.
+- **Mehrsprachigkeit (ein Build pro Sprache):** Alle fünf Sprachen (`de, en, fr, es, it`) werden als eigene, schlanke Release-Builds (`lumiwatt-<lang>.bin`) veröffentlicht — inkl. sprachpassendem Auto-Update und verlustfreiem Sprachwechsel per OTA.
 - **Live-Werte & 24h-Verlauf:** Momentanleistung (W), Bezug (`1.8.0`) und Einspeisung (`2.8.0`) in kWh mit 15-Minuten-Auflösung (96 Werte) und flash-schonender stündlicher Sicherung.
 - **WLAN-Vorkonfiguration in der `.bin`-Datei:** Eigene WLAN-Zugangsdaten können vor dem Flashen lokal per Browser (`tools/wifi-patcher.html`) oder Python-Skript (`tools/patch_wifi.py`) direkt in die Firmware gepatcht werden.
 - **Einstellungserhaltendes 2-Stufen-OTA:** Automatische Updates aus dem `releases`-Branch (`.release/`). Nur die Firmware wird getauscht — alle Einstellungen und der 24h-Verlauf bleiben erhalten.
@@ -33,3 +34,4 @@ LumiWatt ersetzt umständliche Tasmota-SML-Skripte durch eine übersichtliche Pl
 ## Dokumentation
 
 - [Konzept v3 (docs/concept/conzept_v.3.md)](docs/concept/conzept_v.3.md)
+- [ADR-0001: Projekt-, Architektur- und Qualitätsstandards (docs/adr/ADR-0001-projektstandards.md)](docs/adr/ADR-0001-projektstandards.md)

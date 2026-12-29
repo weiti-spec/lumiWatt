@@ -97,7 +97,7 @@ struct __attribute__((packed)) ProvisioningBlock {
 1. **`tools/wifi-patcher.html`** — Einzelne, 100 % lokale HTML-Datei im Browser (kein Python, kein Server, keine Installation). Die WLAN-Zugangsdaten verlassen niemals den Rechner des Nutzers.
 2. **`tools/patch_wifi.py`** — Python-CLI-Skript für Automatisierung und Power-User.
 
-Beide Werkzeuge ersetzen den Block bytegenau, berechnen die Block-CRC32 sowie ggf. die ESP-Image-Prüfsumme neu und speichern eine personalisierte `lumiwatt-patched.bin`.
+Beide Werkzeuge ersetzen den Block bytegenau, berechnen die Block-CRC32 sowie ggf. die ESP-Image-Prüfsumme neu und speichern eine personalisierte `lumiwatt-<lang>-patched.bin`. Da der `ProvisioningBlock` (`LUMIWATT_WIFI_V1`) über alle Sprach-Builds (`lumiwatt-{de,en,fr,es,it}.bin`) identisch aufgebaut ist, kann jede Sprach-`.bin` gleichermaßen gepatcht werden.
 
 ### Start-Priorität (OTA- & Reset-sicher)
 1. **Gültige Config im Config-Storage (`0x0F7000`) vorhanden?**
@@ -115,12 +115,16 @@ Beide Werkzeuge ersetzen den Block bytegenau, berechnen die Block-CRC32 sowie gg
 - Die Weboberfläche wird als **statische, gzip-komprimierte Single-Page-App** im Flash ausgeliefert und im Browser gecacht.
 - Der ESP-01S **erzeugt keinerlei Grafiken oder SVGs**.
 - Alle Diagramme (24h-Verläufe) werden vollständig **clientseitig im Browser** (z. B. über HTML5 `<canvas>`) aus reinen JSON-Arrays gezeichnet.
+- **Mehrsprachigkeit gemäß `ADR-0001` (ein Build pro Sprache: `de, en, fr, es, it`):**
+  - Alle fünf Sprachdateien werden im Repository zentral über i18n-Keys gepflegt (Fallback-Sprache `en`).
+  - Beim Build wird ausschließlich das gewählte Sprachpaket (~1 KB gzipped) in die jeweilige Firmware eingebettet, um auf 1 MB Flash maximal Platz zu sparen.
+  - Die C++-Firmware liefert ausschließlich sprachneutrale Status- und Fehler-Keys; der Browser löst sie über das eingebettete Sprachpaket auf und formatiert Zahlen sowie UTC-ISO-8601-Zeitstempel via `Intl` gemäß `lang`.
 
 ### REST-API-Endpunkte
 
 | Methode & Pfad | Beschreibung |
 | :--- | :--- |
-| `GET /api/status` | Gerätename, Live-Leistung (W), Zählerstände (kWh), Verbindungsstatus, Zähler-Diagnose, Uptime, freier Heap, Firmware-Version |
+| `GET /api/status` | Gerätename, kompilierte Sprache (`lang`: `"de" \| "en" \| "fr" \| "es" \| "it"`), UTC-ISO-8601-Zeitstempel, Live-Leistung (W), Zählerstände (kWh), Verbindungsstatus, Zähler-Diagnose, Uptime, freier Heap, Firmware-Version |
 | `GET /api/history` | 24h-Verlauf als kompakte Zahlen-Arrays (96 × 15 min) für Bezug, Einspeisung und Ø-Leistung |
 | `GET /api/logs` | Aktuelle Log-Einträge aus dem RAM-Ringpuffer inkl. Reboot-Grund |
 | `GET /api/debug/ir-raw` | 5-Sekunden-IR-Rohdaten-Capture (Hex/ASCII) zur Zähler-Diagnose |
@@ -173,8 +177,9 @@ Beide Werkzeuge ersetzen den Block bytegenau, berechnen die Block-CRC32 sowie gg
 7. **Automatische Update-Funktion (OTA):**
    - Quelle: Eigener Git-Branch `releases` unter `.release/` (siehe Abschnitt 8).
    - Modus: *Aus / Nur benachrichtigen / Automatisch installieren* + Button *„Jetzt prüfen“* + manueller `.bin`-Upload.
+   - **Sprachpassendes Update & Sprachwechsel:** Auto-Update lädt automatisch den Build passend zur installierten Sprache (`languages[currentLang]`). Optional kann in den Update-Einstellungen eine andere Zielsprache (`de / en / fr / es / it`) gewählt werden — dabei wird nur die Firmware getauscht.
    - **Garantie:** Nur die Firmware wird getauscht; Config-Storage (`0x0F7000`) und History-Storage (`0x0F9000`) bleiben vollständig unberührt.
-   - **2-Stufen-OTA für 1 MB Flash:** Passt ein neues Image nicht direkt neben die laufende Firmware, lädt LumiWatt zunächst automatisch das schlanke `lumiwatt-updater.bin` (~280 KB, liest bestehendes Home-WLAN aus `0x0F7000`), startet neu und installiert dann das volle neue `lumiwatt.bin` inkl. SHA-256-Verifizierung.
+   - **2-Stufen-OTA für 1 MB Flash:** Passt ein neues Image nicht direkt neben die laufende Firmware, übergibt LumiWatt den genauen Zielpfad (z. B. `v1.0.0/lumiwatt-de.bin`) und den erwarteten SHA-256-Hash im persistenten Config-/OTA-Handoff-Feld an das einzige, **sprachneutrale** `lumiwatt-updater.bin` (~280 KB, liest bestehendes Home-WLAN aus `0x0F7000`), startet neu und installiert dann das gewünschte Sprach-Binary inkl. SHA-256-Verifizierung.
 8. **Alle Daten löschen (Factory Reset):**
    - Zweistufige Bestätigung in der UI → löscht Konfiguration und 24h-Verlauf, setzt den `factoryReset`-Marker und startet im Backup-Konfigurations-AP.
 
@@ -196,38 +201,53 @@ Beide Werkzeuge ersetzen den Block bytegenau, berechnen die Block-CRC32 sowie gg
 
 ## 8. Release- & Update-Workflow (`releases`-Branch)
 
-Um den `main`-Branch sauber von Binärdateien zu halten, werden Releases in einem eigenen Git-Branch **`releases`** unter `.release/` abgelegt:
+Um den `main`-Branch sauber von Binärdateien zu halten, werden Releases in einem eigenen Git-Branch **`releases`** unter `.release/` abgelegt — mit **einem Firmware-Binary pro Sprache** und **einem gemeinsamen, sprachneutralen Updater**:
 
 ```text
 releases/
 └── .release/
     ├── latest.json
     └── v1.0.0/
-        ├── lumiwatt.bin
-        └── lumiwatt-updater.bin
+        ├── lumiwatt-de.bin
+        ├── lumiwatt-en.bin
+        ├── lumiwatt-fr.bin
+        ├── lumiwatt-es.bin
+        ├── lumiwatt-it.bin
+        └── lumiwatt-updater.bin   # sprachneutral, 1× pro Version
 ```
 
 - **Manifest-URL (direkt ohne HTTP-Redirect, minimaler RAM-Bedarf):**
   `https://raw.githubusercontent.com/weiti-spec/lumiWatt/releases/.release/latest.json`
-- **Beispiel `latest.json`:**
+- **Beispiel `latest.json` (UTC ISO-8601 & alle 5 Sprachen gemäß `ADR-0001`):**
   ```json
   {
     "version": "1.0.0",
+    "releasedAt": "2026-12-29T20:00:00Z",
     "minUpdaterVersion": "1.0.0",
-    "firmware": {
-      "path": "v1.0.0/lumiwatt.bin",
-      "size": 491520,
-      "sha256": "<hex-sha256>"
-    },
     "updater": {
       "path": "v1.0.0/lumiwatt-updater.bin",
       "size": 286720,
       "sha256": "<hex-sha256>"
     },
-    "releaseNotes": "Erstes Release mit Iskra MT631 Unterstützung."
+    "languages": {
+      "de": { "path": "v1.0.0/lumiwatt-de.bin", "size": 491520, "sha256": "<hex-sha256>" },
+      "en": { "path": "v1.0.0/lumiwatt-en.bin", "size": 491520, "sha256": "<hex-sha256>" },
+      "fr": { "path": "v1.0.0/lumiwatt-fr.bin", "size": 491520, "sha256": "<hex-sha256>" },
+      "es": { "path": "v1.0.0/lumiwatt-es.bin", "size": 491520, "sha256": "<hex-sha256>" },
+      "it": { "path": "v1.0.0/lumiwatt-it.bin", "size": 491520, "sha256": "<hex-sha256>" }
+    },
+    "releaseNotes": {
+      "de": "Erstes Release mit Iskra-MT631-Unterstützung.",
+      "en": "Initial release with Iskra MT631 support.",
+      "fr": "Première version avec prise en charge de l'Iskra MT631.",
+      "es": "Primera versión con soporte para Iskra MT631.",
+      "it": "Prima versione con supporto per Iskra MT631."
+    }
   }
   ```
-- **Automatisierung:** Eine GitHub-Actions-Pipeline baut bei jedem Git-Tag (`v*`) automatisch beide Binaries, prüft das 1-MB-Größenlimit, berechnet SHA-256-Prüfsummen und aktualisiert den `releases`-Branch.
+- **PlatformIO-Build-Matrix & Automatisierung:**
+  - Environments in `platformio.ini`: `esp01s_de`, `esp01s_en`, `esp01s_fr`, `esp01s_es`, `esp01s_it` (per Build-Flag `-DLUMIWATT_LANG=\"<lang>\"`), `esp01s_updater` und `native`.
+  - Eine GitHub-Actions-Pipeline führt bei jedem Git-Tag (`v*`) automatisch Unit-Tests und die i18n-Vollständigkeitsprüfung (`de, en, fr, es, it`) aus, baut alle fünf Sprach-Binaries sowie den gemeinsamen Updater, prüft das 1-MB-Größenlimit für **jedes** Binary, berechnet alle SHA-256-Prüfsummen und aktualisiert den `releases`-Branch.
 
 ---
 
@@ -242,12 +262,15 @@ lumiWatt/
 │   ├── hal/           # ESP8266-Adapter (FlashStorage, IrPort, WifiManager, Logger)
 │   ├── net/           # WebServer, REST-API, MQTT/TLS, HA-Discovery, OTA
 │   └── web/           # Statische SPA (HTML/JS/CSS → gzip Header)
-├── updater/           # Schlankes lumiwatt-updater.bin für 2-Stufen-OTA
-├── test/              # Native PC-Unit-Tests (inkl. Iskra MT631 SML-Dumps)
+│       └── i18n/      # Sprachpakete: de.json, en.json, fr.json, es.json, it.json
+├── updater/           # Schlankes, sprachneutrales lumiwatt-updater.bin (2-Stufen-OTA)
+├── test/              # Native PC-Unit-Tests (inkl. Iskra MT631 SML-Dumps & i18n-Check)
 ├── tools/
 │   ├── wifi-patcher.html
 │   └── patch_wifi.py
 └── docs/
+    ├── adr/
+    │   └── ADR-0001-projektstandards.md
     └── concept/
         └── conzept_v.3.md
 ```
