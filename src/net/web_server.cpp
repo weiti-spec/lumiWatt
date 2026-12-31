@@ -338,7 +338,9 @@ void WebServerApp::handlePostConfig() {
         return;
     }
 
-    ConfigData next = config_.data();
+    // static: ConfigData is ~2.7 KB and must not live on the 4 KB ESP8266 cont stack.
+    static ConfigData next;
+    next = config_.data();
     if (doc["deviceName"].is<const char*>()) strlcpy(next.deviceName, doc["deviceName"], sizeof(next.deviceName));
     if (doc["wifiSsid"].is<const char*>()) {
         strlcpy(next.wifiSsid, doc["wifiSsid"], sizeof(next.wifiSsid));

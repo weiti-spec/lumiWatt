@@ -6,6 +6,12 @@
 
 namespace lumiwatt {
 
+// Large scratch buffers live in BSS instead of on the 4 KB ESP8266 cont stack.
+// ConfigData is ~2.7 KB; placing several copies on the stack overflowed it and
+// caused a boot loop. ConfigStore is single-threaded (Arduino loop context only).
+static ConfigRecord s_scratchRecord;
+static ConfigData   s_scratchData;
+
 static void safeCopy(char* dst, size_t dstSize, const char* src) {
     if (!dst || dstSize == 0) {
         return;
@@ -162,8 +168,8 @@ ConfigStore::ConfigStore(IBlockStorage& storage)
 
 bool ConfigStore::readAndValidateSector(uint32_t addr, ConfigRecordHeader& hdr, ConfigData& outData, bool& outMigrated) {
     outMigrated = false;
-    uint8_t sectorBuf[sizeof(ConfigRecord)];
-    memset(sectorBuf, 0, sizeof(sectorBuf));
+    uint8_t* sectorBuf = reinterpret_cast<uint8_t*>(&s_scratchRecord);
+    memset(sectorBuf, 0, sizeof(s_scratchRecord));
 
     if (!storage_.read(addr, reinterpret_cast<uint8_t*>(&hdr), sizeof(hdr))) {
         return false;
@@ -216,11 +222,11 @@ bool ConfigStore::readAndValidateSector(uint32_t addr, ConfigRecordHeader& hdr, 
 
 bool ConfigStore::load() {
     ConfigRecordHeader h0{}, h1{};
-    ConfigData d0{}, d1{};
     bool m0 = false, m1 = false;
 
-    const bool v0 = readAndValidateSector(sectorAddress(0), h0, d0, m0);
-    const bool v1 = readAndValidateSector(sectorAddress(1), h1, d1, m1);
+    // Sector 0 is decoded straight into config_, sector 1 into the shared scratch buffer.
+    const bool v0 = readAndValidateSector(sectorAddress(0), h0, config_, m0);
+    const bool v1 = readAndValidateSector(sectorAddress(1), h1, s_scratchData, m1);
 
     if (!v0 && !v1) {
         setDefaultConfig(config_);
@@ -232,12 +238,11 @@ bool ConfigStore::load() {
     }
 
     if (v0 && (!v1 || h0.revision >= h1.revision)) {
-        config_ = d0;
         revision_ = h0.revision;
         activeSector_ = 0;
         migrated_ = m0;
     } else {
-        config_ = d1;
+        config_ = s_scratchData;
         revision_ = h1.revision;
         activeSector_ = 1;
         migrated_ = m1;
@@ -259,7 +264,7 @@ bool ConfigStore::save() {
     const uint32_t addr = sectorAddress(targetSector);
     const uint32_t nextRev = hasPersisted_ ? (revision_ + 1U) : 1U;
 
-    ConfigRecord rec;
+    ConfigRecord& rec = s_scratchRecord;
     memset(&rec, 0, sizeof(rec));
     rec.header.magic = CONFIG_MAGIC;
     rec.header.schemaVersion = CONFIG_SCHEMA_VERSION;
@@ -280,9 +285,8 @@ bool ConfigStore::save() {
 
     // Readback verification
     ConfigRecordHeader checkHdr{};
-    ConfigData checkData{};
     bool checkMigrated = false;
-    if (!readAndValidateSector(addr, checkHdr, checkData, checkMigrated) ||
+    if (!readAndValidateSector(addr, checkHdr, s_scratchData, checkMigrated) ||
         checkHdr.revision != nextRev) {
         return false;
     }
