@@ -1,0 +1,44 @@
+{
+  "version": "0.1.1",
+  "releasedAt": "2026-12-31T19:52:47Z",
+  "minUpdaterVersion": "0.1.0",
+  "updater": {
+    "path": "v0.1.1/lumiwatt-updater.bin",
+    "size": 418000,
+    "sha256": "94450d01db7561ae22fc010a030a802bd0eb6aa0975c02841b4cd206bb4a1233"
+  },
+  "languages": {
+    "de": {
+      "path": "v0.1.1/lumiwatt-de.bin",
+      "size": 527776,
+      "sha256": "ed665daf7eeb3e99e9cf80313ccc40134bc0b8c519a523f0a84ce3c79932d9da"
+    },
+    "en": {
+      "path": "v0.1.1/lumiwatt-en.bin",
+      "size": 527344,
+      "sha256": "4fb4d1952a70079defbd68aa139e3d619b64e8a33072d9ef5e724f62fc965996"
+    },
+    "fr": {
+      "path": "v0.1.1/lumiwatt-fr.bin",
+      "size": 527760,
+      "sha256": "6c9e189a61d9bf0777598a3fca350dbbccdd74fffcdbfb048f9014e9fcdce0b5"
+    },
+    "es": {
+      "path": "v0.1.1/lumiwatt-es.bin",
+      "size": 527744,
+      "sha256": "33867f0327f500faae6089afbe33ada09283ce251112c63752083d8a471ea3dc"
+    },
+    "it": {
+      "path": "v0.1.1/lumiwatt-it.bin",
+      "size": 527600,
+      "sha256": "2f69d9652421d5195b2dc3ece4280c06d2bcb178f1bf1e24200628279a5677ea"
+    }
+  },
+  "releaseNotes": {
+    "de": "LumiWatt v0.1.1",
+    "en": "LumiWatt v0.1.1",
+    "fr": "LumiWatt v0.1.1",
+    "es": "LumiWatt v0.1.1",
+    "it": "LumiWatt v0.1.1"
+  }
+}
