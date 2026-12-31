@@ -63,8 +63,11 @@ void WifiManager::startSta(const ConfigData& cfg, uint32_t nowMs) {
         IPAddress ip(cfg.ip[0], cfg.ip[1], cfg.ip[2], cfg.ip[3]);
         IPAddress gw(cfg.gateway[0], cfg.gateway[1], cfg.gateway[2], cfg.gateway[3]);
         IPAddress sn(cfg.subnet[0], cfg.subnet[1], cfg.subnet[2], cfg.subnet[3]);
-        IPAddress dn(cfg.dns[0], cfg.dns[1], cfg.dns[2], cfg.dns[3]);
+        const bool dnsZero = (cfg.dns[0] == 0 && cfg.dns[1] == 0 && cfg.dns[2] == 0 && cfg.dns[3] == 0);
+        IPAddress dn = dnsZero ? gw : IPAddress(cfg.dns[0], cfg.dns[1], cfg.dns[2], cfg.dns[3]);
         WiFi.config(ip, gw, sn, dn);
+    } else {
+        WiFi.config(IPAddress(0, 0, 0, 0), IPAddress(0, 0, 0, 0), IPAddress(0, 0, 0, 0));
     }
 
     WiFi.begin(cfg.wifiSsid, cfg.wifiPass);

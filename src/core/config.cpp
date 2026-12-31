@@ -321,6 +321,23 @@ bool ConfigStore::applyProvisioningIfNeeded(const ProvisioningBlock& blk) {
     if (blk.deviceName[0] != '\0') {
         safeCopy(config_.deviceName, sizeof(config_.deviceName), blk.deviceName);
     }
+    if (blk.wifiStaticIp == 1) {
+        config_.wifiStaticIp = 1;
+        memcpy(config_.ip, blk.ip, 4);
+        memcpy(config_.gateway, blk.gateway, 4);
+        memcpy(config_.subnet, blk.subnet, 4);
+        if (blk.dns[0] == 0 && blk.dns[1] == 0 && blk.dns[2] == 0 && blk.dns[3] == 0) {
+            memcpy(config_.dns, blk.gateway, 4);
+        } else {
+            memcpy(config_.dns, blk.dns, 4);
+        }
+    } else {
+        config_.wifiStaticIp = 0;
+        memset(config_.ip, 0, 4);
+        memset(config_.gateway, 0, 4);
+        memset(config_.dns, 0, 4);
+        config_.subnet[0] = 255; config_.subnet[1] = 255; config_.subnet[2] = 255; config_.subnet[3] = 0;
+    }
     return save();
 }
 

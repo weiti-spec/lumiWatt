@@ -104,9 +104,26 @@ void test_provisioning_block() {
     strcpy(blk.ssid, "MeinWLAN");
     strcpy(blk.password, "Geheim1234");
     strcpy(blk.deviceName, "Hauszaehler");
+    blk.wifiStaticIp = 0;
+    blk.subnet[0] = 255; blk.subnet[1] = 255; blk.subnet[2] = 255; blk.subnet[3] = 0;
     blk.crc32 = computeProvisioningCrc(blk);
     TEST_ASSERT_TRUE(validateProvisioningBlock(blk));
 
+    // Static IP valid
+    blk.wifiStaticIp = 1;
+    blk.ip[0] = 192; blk.ip[1] = 168; blk.ip[2] = 178; blk.ip[3] = 50;
+    blk.gateway[0] = 192; blk.gateway[1] = 168; blk.gateway[2] = 178; blk.gateway[3] = 1;
+    blk.crc32 = computeProvisioningCrc(blk);
+    TEST_ASSERT_TRUE(validateProvisioningBlock(blk));
+
+    // Static IP with 0.0.0.0 rejected
+    blk.ip[0] = 0; blk.ip[1] = 0; blk.ip[2] = 0; blk.ip[3] = 0;
+    blk.crc32 = computeProvisioningCrc(blk);
+    TEST_ASSERT_FALSE(validateProvisioningBlock(blk));
+
+    // Corrupted CRC rejected
+    blk.ip[0] = 192; blk.ip[1] = 168; blk.ip[2] = 178; blk.ip[3] = 50;
+    blk.crc32 = computeProvisioningCrc(blk);
     blk.password[0] ^= 1;
     TEST_ASSERT_FALSE(validateProvisioningBlock(blk));
 }
@@ -199,14 +216,23 @@ void test_config_provisioning_priority_and_factory_reset() {
     strcpy(blk.ssid, "EmbeddedSSID");
     strcpy(blk.password, "EmbeddedPass");
     strcpy(blk.deviceName, "EmbeddedName");
+    blk.wifiStaticIp = 1;
+    blk.ip[0] = 192; blk.ip[1] = 168; blk.ip[2] = 1; blk.ip[3] = 55;
+    blk.gateway[0] = 192; blk.gateway[1] = 168; blk.gateway[2] = 1; blk.gateway[3] = 1;
+    blk.subnet[0] = 255; blk.subnet[1] = 255; blk.subnet[2] = 255; blk.subnet[3] = 0;
+    // Leave dns = 0.0.0.0 to verify automatic fallback to gateway
     blk.crc32 = computeProvisioningCrc(blk);
 
     MockFlash flash;
     ConfigStore store(flash);
     store.load();
-    // 1. Virgin flash imports embedded block once
+    // 1. Virgin flash imports embedded block once (including static IP + DNS fallback)
     TEST_ASSERT_TRUE(store.applyProvisioningIfNeeded(blk));
     TEST_ASSERT_EQUAL_STRING("EmbeddedSSID", store.data().wifiSsid);
+    TEST_ASSERT_EQUAL_UINT8(1, store.data().wifiStaticIp);
+    TEST_ASSERT_EQUAL_UINT8(55, store.data().ip[3]);
+    TEST_ASSERT_EQUAL_UINT8(1, store.data().gateway[3]);
+    TEST_ASSERT_EQUAL_UINT8(1, store.data().dns[3]);
 
     // 2. Existing config wins over embedded block
     strcpy(store.data().wifiSsid, "UserChanged");

@@ -18,10 +18,15 @@
 // Embedded fixed Wi-Fi provisioning block patched by tools/patch_wifi.py / tools/wifi-patcher.html.
 // Marked __attribute__((used)) and read via memcpy_P so the linker/LTO keeps it intact.
 static const lumiwatt::ProvisioningBlock g_provisioningBlock PROGMEM __attribute__((used)) = {
-    {'L','U','M','I','W','A','T','T','_','W','I','F','I','_','V','1'},
+    {'L','U','M','I','W','A','T','T','_','W','I','F','I','_','V','2'},
     {0},
     {0},
     {0},
+    0,
+    {0, 0, 0, 0},
+    {0, 0, 0, 0},
+    {255, 255, 255, 0},
+    {0, 0, 0, 0},
     0x00000000UL
 };
 

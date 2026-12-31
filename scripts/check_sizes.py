@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD_DIR = ROOT / ".pio" / "build"
 LANGS = ("de", "en", "fr", "es", "it")
-MAGIC = b"LUMIWATT_WIFI_V1"
+MAGIC = b"LUMIWATT_WIFI_V2"
 
 MAX_MAIN_BYTES = 600 * 1024
 MAX_UPDATER_BYTES = 440 * 1024
