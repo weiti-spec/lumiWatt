@@ -2,8 +2,14 @@ name: Release
 
 on:
   push:
+    branches: [main]
     tags:
       - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -11,87 +17,86 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
+      - id: version
+        name: Verify version & check if release is needed
+        run: |
+          python scripts/test_version.py
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            python scripts/check_version.py --mode release --tag "${{ github.ref_name }}" --github-output "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python scripts/check_version.py --mode release --github-output "$GITHUB_OUTPUT"
+          else
+            python scripts/check_version.py --mode release --allow-skip --github-output "$GITHUB_OUTPUT"
+          fi
+
       - name: Install PlatformIO
+        if: steps.version.outputs.should_release == 'true'
         run: pip install --upgrade platformio
 
       - name: Check i18n completeness
+        if: steps.version.outputs.should_release == 'true'
         run: python scripts/test_i18n.py
 
       - name: Run native C++ unit tests
+        if: steps.version.outputs.should_release == 'true'
         run: pio test -e native
 
       - name: Build all 5 language firmwares and updater
+        if: steps.version.outputs.should_release == 'true'
         run: pio run -e esp01s_de -e esp01s_en -e esp01s_fr -e esp01s_es -e esp01s_it -e esp01s_updater
 
       - name: Check 1 MB Flash budget
+        if: steps.version.outputs.should_release == 'true'
         run: python scripts/check_sizes.py
 
       - name: Smoke-test Wi-Fi .bin patcher
+        if: steps.version.outputs.should_release == 'true'
         run: python scripts/test_patcher.py
 
       - name: Assemble .release/ and generate latest.json
-        env:
-          TAG: ${{ github.ref_name }}
-          STAGE_DIR: ${{ runner.temp }}/release_out
+        if: steps.version.outputs.should_release == 'true'
+        run: python scripts/export_bins.py --tag "${{ steps.version.outputs.tag }}" --out-dir "${{ runner.temp }}/release_out/.release"
+
+      - name: Publish release to main (and sync releases branch)
+        if: steps.version.outputs.should_release == 'true'
         run: |
-          python - <<'PY'
-          import datetime, hashlib, json, os, shutil
-          from pathlib import Path
+          set -euo pipefail
+          TAG="${{ steps.version.outputs.tag }}"
+          STAGE_DIR="${{ runner.temp }}/release_out"
 
-          tag = os.environ["TAG"]
-          ver = tag.lstrip("v")
-          out = Path(os.environ["STAGE_DIR"]) / ".release"
-          ver_dir = out / tag
-          ver_dir.mkdir(parents=True, exist_ok=True)
-
-          def add_bin(src: Path, dst_name: str) -> dict:
-              dst = ver_dir / dst_name
-              shutil.copy2(src, dst)
-              data = dst.read_bytes()
-              return {
-                  "path": f"{tag}/{dst_name}",
-                  "size": len(data),
-                  "sha256": hashlib.sha256(data).hexdigest(),
-              }
-
-          updater = add_bin(Path(".pio/build/esp01s_updater/firmware.bin"), "lumiwatt-updater.bin")
-          languages = {
-              lang: add_bin(Path(f".pio/build/esp01s_{lang}/firmware.bin"), f"lumiwatt-{lang}.bin")
-              for lang in ("de", "en", "fr", "es", "it")
-          }
-          manifest = {
-              "version": ver,
-              "releasedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "minUpdaterVersion": "0.1.0",
-              "updater": updater,
-              "languages": languages,
-              "releaseNotes": {
-                  "de": f"LumiWatt {tag}",
-                  "en": f"LumiWatt {tag}",
-                  "fr": f"LumiWatt {tag}",
-                  "es": f"LumiWatt {tag}",
-                  "it": f"LumiWatt {tag}",
-              },
-          }
-          (out / "latest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-          PY
-
-      - name: Publish to releases branch
-        env:
-          STAGE_DIR: ${{ runner.temp }}/release_out
-        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout --orphan releases_tmp
-          git rm -rf .
-          cp -r "${STAGE_DIR}/.release" .release
-          git add .release
-          git commit -m "Release ${{ github.ref_name }}"
-          git push -f origin releases_tmp:releases
+
+          git fetch origin main --tags
+          git checkout -B main origin/main
+
+          if [ -d ".release/${TAG}" ]; then
+            echo "Release ${TAG} already exists on origin/main; skipping duplicate publish."
+            exit 0
+          fi
+
+          mkdir -p ".release"
+          cp -r "${STAGE_DIR}/.release/${TAG}" ".release/${TAG}"
+          cp "${STAGE_DIR}/.release/latest.json" ".release/latest.json"
+
+          git add ".release/${TAG}" ".release/latest.json"
+          git commit -m "Release ${TAG} [skip ci]"
+          git push origin main
+
+          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            git tag -a "${TAG}" -m "Release ${TAG}"
+            git push origin "refs/tags/${TAG}"
+          fi
+
+          # Keep legacy releases branch fast-forwarded to main for existing v0.1.0 devices
+          git push origin HEAD:refs/heads/releases

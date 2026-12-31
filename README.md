@@ -4,7 +4,7 @@ Schlanke, spezialisierte Open-Source-Firmware für IR-Stromzähler-Leseköpfe au
 
 LumiWatt ersetzt umständliche Tasmota-SML-Skripte durch eine übersichtliche Plug-&-Play-Lösung mit lokaler Weboberfläche, 24h-Verlauf und direkter Home-Assistant-Integration.
 
-> **Status:** Firmware **v0.1.1** implementiert — Architektur- und Funktionskonzept unter [docs/concept/conzept_v.3.md](docs/concept/conzept_v.3.md), Entwickler-Wiki unter [docs/wiki/INDEX.md](docs/wiki/INDEX.md).
+> **Status:** Firmware **v0.1.2** implementiert — Architektur- und Funktionskonzept unter [docs/concept/conzept_v.3.md](docs/concept/conzept_v.3.md), Entwickler-Wiki unter [docs/wiki/INDEX.md](docs/wiki/INDEX.md).
 
 ## Geplante Kernfunktionen
 
@@ -12,7 +12,7 @@ LumiWatt ersetzt umständliche Tasmota-SML-Skripte durch eine übersichtliche Pl
 - **Mehrsprachigkeit (ein Build pro Sprache):** Alle fünf Sprachen (`de, en, fr, es, it`) werden als eigene, schlanke Release-Builds (`lumiwatt-<lang>.bin`) veröffentlicht — inkl. sprachpassendem Auto-Update und verlustfreiem Sprachwechsel per OTA.
 - **Live-Werte & 24h-Verlauf:** Momentanleistung (W), Bezug (`1.8.0`) und Einspeisung (`2.8.0`) in kWh mit 15-Minuten-Auflösung (96 Werte) und flash-schonender stündlicher Sicherung.
 - **WLAN-Vorkonfiguration in der `.bin`-Datei:** Eigene WLAN-Zugangsdaten können vor dem Flashen lokal per Browser (`tools/wifi-patcher.html`) oder Python-Skript (`tools/patch_wifi.py`) direkt in die Firmware gepatcht werden.
-- **Einstellungserhaltendes 2-Stufen-OTA:** Automatische Updates aus dem `releases`-Branch (`.release/`). Nur die Firmware wird getauscht — alle Einstellungen und der 24h-Verlauf bleiben erhalten.
+- **Einstellungserhaltendes 2-Stufen-OTA:** Automatische Updates aus dem `main`-Branch unter `.release/` (der Legacy-Branch `releases` wird per Fast-Forward synchron gehalten). Nur die Firmware wird getauscht — alle Einstellungen und der 24h-Verlauf bleiben erhalten.
 - **Smart Home & Sicherheit:** Home Assistant MQTT Auto-Discovery (Energy Dashboard) sowie **optional ein-/ausschaltbares MQTT-TLS** (ohne unnötigen RAM-Verbrauch bei deaktiviertem TLS).
 - **Zähler-PIN-Assistent:** Übertragung der 4-stelligen Netzbetreiber-PIN per IR-Sendediode (`GPIO1`) mit modellspezifischem Timing (PIN wird nicht dauerhaft gespeichert).
 - **Logging & Diagnose:** RAM-Ringpuffer-Log mit Web-Ansicht, `.txt`-Export, 5-Sekunden-IR-Raw-Capture und optionalem UDP-Syslog.
@@ -32,7 +32,7 @@ LumiWatt wird als schlankes Einzel-Binary pro Sprache veröffentlicht:
 | Spanisch | `lumiwatt-es.bin` | `.pio/build/esp01s_es/firmware.bin` |
 | Italienisch | `lumiwatt-it.bin` | `.pio/build/esp01s_it/firmware.bin` |
 
-Fertige Release-Dateien liegen im `releases`-Branch unter `.release/<version>/`. Ein späterer Sprachwechsel ist jederzeit verlustfrei per OTA in den Einstellungen möglich.
+Fertige Release-Dateien liegen im `main`-Branch unter `.release/<version>/` (und werden für ältere `v0.1.0`-Geräte per Fast-Forward in `releases` gespiegelt). Ein späterer Sprachwechsel ist jederzeit verlustfrei per OTA in den Einstellungen möglich.
 
 ### 2. Optional: WLAN-Zugangsdaten einbetten & direkt aufspielen
 
@@ -107,6 +107,12 @@ python scripts/check_sizes.py
 python scripts/test_patcher.py
 ```
 
+#### Release & Versionierung (Git-Workflow)
+
+- Releases werden direkt auf `main` unter `.release/<version>/` (inkl. `.release/latest.json`) veröffentlicht; ältere Versionsordner bleiben archiviert.
+- Jede Firmware-Änderung (`src/`, `updater/`, `ld/`, `platformio.ini`, `scripts/build_web.py`) **muss** eine neue SemVer-Version (`LUMIWATT_VERSION`) in `platformio.ini` erhalten — dies wird automatisch durch `scripts/check_version.py` in CI und Release geprüft.
+- Ein Push auf `main` mit erhöhter `LUMIWATT_VERSION` (oder ein Tag `vX.Y.Z` bzw. manuelles `workflow_dispatch`) führt alle Tests aus, baut alle fünf Sprach-Binaries sowie den Updater, committet `.release/vX.Y.Z/` und `.release/latest.json` direkt auf `main`, erstellt das Tag `vX.Y.Z` und zieht den Legacy-Branch `releases` per Fast-Forward nach.
+
 ## Ziel-Hardware
 
 - **ESP-01S** (ESP8266EX, 1 MB Flash, gesteckt)
@@ -118,7 +124,7 @@ python scripts/test_patcher.py
 1. **Meilenstein 1:** PlatformIO-Setup, Flash-Storage (Config & History), `.bin`-WLAN-Patcher + Fallback-AP, SML-Parser für Iskra MT631, Basis-Logging.
 2. **Meilenstein 2:** REST-API, statisches Frontend mit browserseitigen 24h-Diagrammen, 15-min-Ringpuffer + stündliche Sicherung, Web-Log & IR-Raw-Capture.
 3. **Meilenstein 3:** MQTT (optionales TLS), Home Assistant Auto-Discovery, Zählerprofile & IR-PIN-Assistent.
-4. **Meilenstein 4:** 2-Stufen-OTA-Updater, GitHub-Actions-Release-Workflow (`releases`-Branch), Factory/Power-Cycle-Reset & Dokumentation.
+4. **Meilenstein 4:** 2-Stufen-OTA-Updater, GitHub-Actions-Release-Workflow (`main`-Branch, `.release/`), Factory/Power-Cycle-Reset & Dokumentation.
 
 ## Dokumentation
 

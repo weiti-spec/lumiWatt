@@ -18,9 +18,9 @@ constexpr uint8_t  POWER_CYCLE_RESET_THRESHOLD = 5;
 #endif
 
 constexpr const char DEFAULT_OTA_MANIFEST_URL[] =
-    "https://raw.githubusercontent.com/weiti-spec/lumiWatt/releases/.release/latest.json";
+    "https://raw.githubusercontent.com/weiti-spec/lumiWatt/main/.release/latest.json";
 constexpr const char DEFAULT_OTA_BASE_URL[] =
-    "https://raw.githubusercontent.com/weiti-spec/lumiWatt/releases/.release/";
+    "https://raw.githubusercontent.com/weiti-spec/lumiWatt/main/.release/";
 
 enum class OtaMode : uint8_t {
     Off = 0,

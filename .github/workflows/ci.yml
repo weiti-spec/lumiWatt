@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v7
         with:
@@ -21,6 +23,12 @@ jobs:
 
       - name: Install PlatformIO
         run: pip install --upgrade platformio
+
+      - name: Verify firmware version rule
+        run: python scripts/check_version.py --mode ci
+
+      - name: Test version guard
+        run: python scripts/test_version.py
 
       - name: Check i18n completeness (de, en, fr, es, it)
         run: python scripts/test_i18n.py

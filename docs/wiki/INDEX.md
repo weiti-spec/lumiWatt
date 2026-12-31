@@ -1,6 +1,6 @@
 # LumiWatt Wiki — Index
 
-Stand: 2026-12-31 · Version: `0.1.1`
+Stand: 2026-12-31 · Version: `0.1.2`
 
 ## Architektur
 
@@ -32,12 +32,21 @@ Stand: 2026-12-31 · Version: `0.1.1`
 ## Befehle
 
 ```sh
+python scripts/check_version.py --mode ci
+python scripts/test_version.py
 python scripts/test_i18n.py
 pio test -e native
 pio run -e esp01s_de -e esp01s_en -e esp01s_fr -e esp01s_es -e esp01s_it -e esp01s_updater
 python scripts/check_sizes.py
 python scripts/test_patcher.py
+python scripts/export_bins.py --out-dir dist --force
 ```
+
+## Release-Workflow (`main`-Branch)
+
+- Releases liegen direkt in `main` unter `.release/<version>/` (ältere Versionen bleiben erhalten) plus `.release/latest.json`.
+- `scripts/check_version.py` erzwingt bei jeder Firmware-Änderung (`src/`, `updater/`, `ld/`, `platformio.ini`, `scripts/build_web.py`) eine neue, streng höhere SemVer-Version in `platformio.ini`.
+- Nach erfolgreichem Build/Test committet `.github/workflows/release.yml` die Binaries nach `main`, erstellt das Tag `vX.Y.Z` und zieht `releases` per Fast-Forward nach (Rückwärtskompatibilität für `v0.1.0`).
 
 ## Neues Zählerprofil hinzufügen
 

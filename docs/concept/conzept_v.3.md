@@ -175,7 +175,7 @@ Beide Werkzeuge ersetzen den Block bytegenau, berechnen die Block-CRC32 sowie gg
    - Aktiv/Inaktiv, Broker-Host, Port, Benutzername, Passwort, Base-Topic, Sendeintervall, Retain & LWT (`online`/`offline`).
    - **TLS optional ein-/ausschaltbar:** Ist TLS deaktiviert, wird der schlanke `WiFiClient` genutzt — **0 KB RAM-Verbrauch** für BearSSL im Dauerbetrieb. Bei aktiviertem TLS wird `WiFiClientSecure` erst dynamisch angelegt (mit reduzierten MFLN-Puffern, optional CA-Zertifikat, SHA1-Fingerprint oder „Selbstsignierte Zertifikate erlauben“).
 7. **Automatische Update-Funktion (OTA):**
-   - Quelle: Eigener Git-Branch `releases` unter `.release/` (siehe Abschnitt 8).
+   - Quelle: `main`-Branch unter `.release/` (siehe Abschnitt 8; der Legacy-Branch `releases` wird per Fast-Forward synchron gehalten).
    - Modus: *Aus / Nur benachrichtigen / Automatisch installieren* + Button *„Jetzt prüfen“* + manueller `.bin`-Upload.
    - **Sprachpassendes Update & Sprachwechsel:** Auto-Update lädt automatisch den Build passend zur installierten Sprache (`languages[currentLang]`). Optional kann in den Update-Einstellungen eine andere Zielsprache (`de / en / fr / es / it`) gewählt werden — dabei wird nur die Firmware getauscht.
    - **Garantie:** Nur die Firmware wird getauscht; Config-Storage (`0x0F7000`) und History-Storage (`0x0F9000`) bleiben vollständig unberührt.
@@ -199,12 +199,12 @@ Beide Werkzeuge ersetzen den Block bytegenau, berechnen die Block-CRC32 sowie gg
 
 ---
 
-## 8. Release- & Update-Workflow (`releases`-Branch)
+## 8. Release- & Update-Workflow (`main`-Branch, `.release/`)
 
-Um den `main`-Branch sauber von Binärdateien zu halten, werden Releases in einem eigenen Git-Branch **`releases`** unter `.release/` abgelegt — mit **einem Firmware-Binary pro Sprache** und **einem gemeinsamen, sprachneutralen Updater**:
+Releases werden direkt im **`main`**-Branch unter `.release/` abgelegt — mit **einem Firmware-Binary pro Sprache**, **einem gemeinsamen, sprachneutralen Updater** und archivierten älteren Versionsordnern. Der Legacy-Branch `releases` wird für bestehende `v0.1.0`-Geräte per Fast-Forward synchron gehalten:
 
 ```text
-releases/
+main/
 └── .release/
     ├── latest.json
     └── v1.0.0/
@@ -217,7 +217,7 @@ releases/
 ```
 
 - **Manifest-URL (direkt ohne HTTP-Redirect, minimaler RAM-Bedarf):**
-  `https://raw.githubusercontent.com/weiti-spec/lumiWatt/releases/.release/latest.json`
+  `https://raw.githubusercontent.com/weiti-spec/lumiWatt/main/.release/latest.json`
 - **Beispiel `latest.json` (UTC ISO-8601 & alle 5 Sprachen gemäß `ADR-0001`):**
   ```json
   {
@@ -247,7 +247,7 @@ releases/
   ```
 - **PlatformIO-Build-Matrix & Automatisierung:**
   - Environments in `platformio.ini`: `esp01s_de`, `esp01s_en`, `esp01s_fr`, `esp01s_es`, `esp01s_it` (per Build-Flag `-DLUMIWATT_LANG=\"<lang>\"`), `esp01s_updater` und `native`.
-  - Eine GitHub-Actions-Pipeline führt bei jedem Git-Tag (`v*`) automatisch Unit-Tests und die i18n-Vollständigkeitsprüfung (`de, en, fr, es, it`) aus, baut alle fünf Sprach-Binaries sowie den gemeinsamen Updater, prüft das 1-MB-Größenlimit für **jedes** Binary, berechnet alle SHA-256-Prüfsummen und aktualisiert den `releases`-Branch.
+  - Eine GitHub-Actions-Pipeline führt bei Pushes auf `main` (sobald `LUMIWATT_VERSION` erhöht wurde), bei Git-Tags (`v*`) oder per manuellem `workflow_dispatch` automatisch die Versionsprüfung (`scripts/check_version.py`), Unit-Tests und die i18n-Vollständigkeitsprüfung (`de, en, fr, es, it`) aus, baut alle fünf Sprach-Binaries sowie den gemeinsamen Updater, prüft das 1-MB-Größenlimit für **jedes** Binary, berechnet alle SHA-256-Prüfsummen, committet `.release/vX.Y.Z/` und `.release/latest.json` auf `main` (ältere Versionen bleiben erhalten), setzt das Tag `vX.Y.Z` und zieht `releases` per Fast-Forward nach.
 
 ---
 
@@ -279,4 +279,4 @@ lumiWatt/
 1. **Meilenstein 1 — Basis & Zähler:** PlatformIO-Setup, Flash-Storage (Config + History), `.bin`-WLAN-Patcher + Fallback-AP, SML-Parser getestet mit echtem **Iskra MT631-D1A52**, RAM-Ringpuffer-Logging.
 2. **Meilenstein 2 — Web UI & 24h-Verlauf:** REST-API, statisches Frontend mit browserseitigen 24h-Diagrammen (HTML5 `<canvas>`), 15-min-Ringpuffer mit stündlicher Flash-Sicherung, Web-Log & IR-Raw-Capture.
 3. **Meilenstein 3 — Smart Home & PIN:** MQTT (inkl. optionalem TLS), Home Assistant Auto-Discovery, deklarative Zählerprofil-Tabelle + IR-PIN-Assistent.
-4. **Meilenstein 4 — OTA & Open-Source-Release:** 2-Stufen-Updater, GitHub-Actions-Pipeline für den `releases`-Branch, Factory Reset & Power-Cycle-Reset, Dokumentation & Community-Beitragsleitfaden.
+4. **Meilenstein 4 — OTA & Open-Source-Release:** 2-Stufen-Updater, GitHub-Actions-Pipeline für Releases direkt auf `main` (`.release/`), Factory Reset & Power-Cycle-Reset, Dokumentation & Community-Beitragsleitfaden.
