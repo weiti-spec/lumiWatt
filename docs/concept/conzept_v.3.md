@@ -20,8 +20,12 @@
 
 ## 2. Hardware-Spezifikation & Rahmenbedingungen
 
-### Eingesetzte Hardware
-- **Mikrocontroller:** ESP-01S (ESP8266EX, **1 MB Flash**, ~80 KB RAM / real ~35–45 KB freier Heap neben WLAN), **gesteckt**.
+### Eingesetzte Hardware & ESP-01-Kompatibilität
+- **Primäres Release-Target:** ESP-01S (ESP8266EX, **1 MB Flash**, ~80 KB RAM / real ~35–45 KB freier Heap neben WLAN), **gesteckt**.
+- **Weitere lokal unterstützte ESP-01-Modelle** (alle mit UART0 `RX = GPIO3`, `TX = GPIO1`, Flash-Modus `DOUT`):
+  - **ESP-01 (1 MB, schwarzes PCB):** ESP8266EX, voller Funktionsumfang (TLS + 2-Stufen-OTA), `esp01_1m_*`.
+  - **ESP-01 (512 KB, blaues PCB):** ESP8266EX, Lite-Build ohne BearSSL/TLS und ohne OTA (`esp01_512k_*`). Blaue LED teilt `GPIO1` (TX); keine internen 10 kΩ Pull-ups an `CH_PD`/`RST`/`GPIO0`/`GPIO2`.
+  - **ESP-01M / ESP-01F:** ESP8285 (1 MB interner Flash), voller Funktionsumfang (`esp01m_*`), zwingend `DOUT`-Flash-Modus.
 - **IR Lese-Schreib-Kopf (Volkszähler-kompatibel):**
   - SMD-bestückte Platine mit ESP-01S, Version **RX/TX mit Schmitt-Trigger** (`GPIO3` = RX, `GPIO1` = TX).
   - Integrierte LEDs für **Power**, **TX** (Senden) und **RX** (Empfangen).
@@ -67,6 +71,18 @@ Damit bei Updates **ausschließlich die Firmware** getauscht wird und **Einstell
 0x0F7000 – 0x0F8FFF (  8 KB) │ Config-Storage (2× 4 KB Ping-Pong + CRC32)  ← bleibt erhalten
 0x0F9000 – 0x0FAFFF (  8 KB) │ 24h-History-Storage (2× 4 KB Append-Log)    ← bleibt erhalten
 0x0FB000 – 0x0FFFFF ( 20 KB) │ ESP8266 SDK / RF-Kalibrierung (System)      ← bleibt erhalten
+```
+
+### 512-KB-Flash-Layout (ESP-01 Classic, `ld/lumiwatt_512k.ld`)
+Für 512-KB-Module wird der Benutzerdatenbereich auf `0x077000–0x07AFFF` verschoben (Firmware-Limit **472 KB**, ohne BearSSL/TLS und ohne OTA):
+
+```text
+0x000000 – 0x000FFF (  4 KB) │ eboot Bootloader
+0x001000 – 0x076FFF (472 KB) │ Firmware (Lite-Build ohne TLS & OTA)
+─────────────────────────────┼──────────────────────────────────────────────────────────────
+0x077000 – 0x078FFF (  8 KB) │ Config-Storage (2× 4 KB Ping-Pong + CRC32)  ← bleibt erhalten
+0x079000 – 0x07AFFF (  8 KB) │ 24h-History-Storage (2× 4 KB Append-Log)    ← bleibt erhalten
+0x07B000 – 0x07FFFF ( 20 KB) │ ESP8266 SDK / RF-Kalibrierung (System)      ← bleibt erhalten
 ```
 
 ### Design-Entscheidungen

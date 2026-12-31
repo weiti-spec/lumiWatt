@@ -1,6 +1,7 @@
 #include "core/config.h"
 
 #include "core/crc32.h"
+#include "core/hardware.h"
 #include <string.h>
 
 namespace lumiwatt {
@@ -81,7 +82,8 @@ void setDefaultConfig(ConfigData& cfg) {
     cfg.syslogHost[0] = '\0';
     cfg.syslogPort = 514;
 
-    cfg.otaMode = static_cast<uint8_t>(OtaMode::Notify);
+    cfg.otaMode = LUMIWATT_ENABLE_OTA ? static_cast<uint8_t>(OtaMode::Notify)
+                                      : static_cast<uint8_t>(OtaMode::Off);
     safeCopy(cfg.otaTargetLang, sizeof(cfg.otaTargetLang),
              isSupportedLang(LUMIWATT_LANG) ? LUMIWATT_LANG : "en");
     safeCopy(cfg.otaManifestUrl, sizeof(cfg.otaManifestUrl), DEFAULT_OTA_MANIFEST_URL);

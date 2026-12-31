@@ -14,8 +14,10 @@ namespace lumiwatt {
 
 MqttHaClient::MqttHaClient(RingLogger& logger)
     : logger_(logger),
+#if LUMIWATT_ENABLE_TLS
       tlsClient_(nullptr),
       caCert_(nullptr),
+#endif
       mqtt_(plainClient_),
       discoveryPublished_(false),
       lastReconnectMs_(0),
@@ -31,6 +33,7 @@ void MqttHaClient::releaseTls() {
     if (mqtt_.connected()) {
         mqtt_.disconnect();
     }
+#if LUMIWATT_ENABLE_TLS
     if (tlsClient_) {
         delete tlsClient_;
         tlsClient_ = nullptr;
@@ -39,6 +42,7 @@ void MqttHaClient::releaseTls() {
         delete caCert_;
         caCert_ = nullptr;
     }
+#endif
     mqtt_.setClient(plainClient_);
 }
 
@@ -54,13 +58,16 @@ void MqttHaClient::reconfigure(const ConfigData& cfg) {
 
 bool MqttHaClient::ensureClient(const ConfigData& cfg) {
     if (!cfg.mqttTlsEnabled) {
+#if LUMIWATT_ENABLE_TLS
         if (tlsClient_) {
             releaseTls();
         }
+#endif
         mqtt_.setClient(plainClient_);
         return true;
     }
 
+#if LUMIWATT_ENABLE_TLS
     if (!tlsClient_) {
         tlsClient_ = new BearSSL::WiFiClientSecure();
         if (!tlsClient_) {
@@ -81,6 +88,9 @@ bool MqttHaClient::ensureClient(const ConfigData& cfg) {
         mqtt_.setClient(*tlsClient_);
     }
     return true;
+#else
+    return false;
+#endif
 }
 
 void MqttHaClient::buildNodeId(const ConfigData& cfg, char* out, size_t outSize) const {
@@ -137,7 +147,7 @@ void MqttHaClient::publishHaDiscovery(const ConfigData& cfg) {
         ids.add(nodeId);
         dev["name"] = cfg.deviceName;
         dev["manufacturer"] = "LumiWatt";
-        dev["model"] = "ESP-01S IR Reader";
+        dev["model"] = LUMIWATT_HW_MODEL " IR Reader";
         dev["sw_version"] = LUMIWATT_VERSION;
 
         char topic[128];
@@ -207,7 +217,10 @@ void MqttHaClient::loop(const ConfigData& cfg, const MeterReading& reading,
         }
         lastReconnectMs_ = nowMs;
         if (!ensureClient(cfg)) {
-            logger_.log(LogLevel::Error, LogModule::Mqtt, utcEpoch, uptimeSec, "mqtt.error.connect_failed");
+            const char* err = (cfg.mqttTlsEnabled && !LUMIWATT_ENABLE_TLS)
+                ? errorKey(ErrorCode::TlsUnsupported)
+                : errorKey(ErrorCode::MqttConnectFailed);
+            logger_.log(LogLevel::Error, LogModule::Mqtt, utcEpoch, uptimeSec, err);
             return;
         }
         mqtt_.setServer(cfg.mqttHost, cfg.mqttPort);

@@ -1,0 +1,28 @@
+#ifndef LUMIWATT_CORE_HARDWARE_H
+#define LUMIWATT_CORE_HARDWARE_H
+
+#include <stdint.h>
+
+#ifndef LUMIWATT_FLASH_512K
+#define LUMIWATT_FLASH_512K 0
+#endif
+
+#ifndef LUMIWATT_HW_MODEL
+#define LUMIWATT_HW_MODEL "ESP-01S"
+#endif
+
+#ifndef LUMIWATT_ENABLE_TLS
+#define LUMIWATT_ENABLE_TLS (!LUMIWATT_FLASH_512K)
+#endif
+
+#ifndef LUMIWATT_ENABLE_OTA
+#define LUMIWATT_ENABLE_OTA (!LUMIWATT_FLASH_512K)
+#endif
+
+namespace lumiwatt {
+
+constexpr uint16_t LUMIWATT_FLASH_SIZE_KB = LUMIWATT_FLASH_512K ? 512U : 1024U;
+
+} // namespace lumiwatt
+
+#endif // LUMIWATT_CORE_HARDWARE_H

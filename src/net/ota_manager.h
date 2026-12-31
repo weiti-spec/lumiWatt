@@ -3,6 +3,7 @@
 
 #include "core/config.h"
 #include "core/error_codes.h"
+#include "core/hardware.h"
 #include "core/ring_logger.h"
 #include <stdint.h>
 

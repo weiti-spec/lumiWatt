@@ -1,6 +1,7 @@
 #include "net/ota_manager.h"
 
 #include "core/crc32.h"
+#if LUMIWATT_ENABLE_OTA
 #include <ArduinoJson.h>
 #include <ESP8266HTTPClient.h>
 #include <ESP8266WiFi.h>
@@ -10,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#endif
 
 #ifndef LUMIWATT_VERSION
 #define LUMIWATT_VERSION "0.1.0"
@@ -28,6 +30,7 @@ OtaManager::OtaManager(ConfigStore& configStore, RingLogger& logger)
       logger_(logger),
       lastAutoCheckMs_(0) {}
 
+#if LUMIWATT_ENABLE_OTA
 bool OtaManager::isVersionNewer(const char* candidate, const char* current) {
     if (!candidate || !current) return false;
     int c1 = 0, c2 = 0, c3 = 0;
@@ -261,5 +264,27 @@ void OtaManager::loop(uint32_t nowMs, uint32_t utcEpoch, uint32_t uptimeSec, boo
         installUpdate(cfg.otaTargetLang, utcEpoch, uptimeSec, outReboot);
     }
 }
+#else
+bool OtaManager::isVersionNewer(const char*, const char*) {
+    return false;
+}
+
+ErrorCode OtaManager::checkManifest(const char*, uint32_t, uint32_t) {
+    return ErrorCode::OtaUnsupported;
+}
+
+ErrorCode OtaManager::streamHttpsToUpdate(const char*, const char*, uint32_t) {
+    return ErrorCode::OtaUnsupported;
+}
+
+ErrorCode OtaManager::installUpdate(const char*, uint32_t, uint32_t, bool& outReboot) {
+    outReboot = false;
+    return ErrorCode::OtaUnsupported;
+}
+
+void OtaManager::loop(uint32_t, uint32_t, uint32_t, bool& outReboot) {
+    outReboot = false;
+}
+#endif
 
 } // namespace lumiwatt

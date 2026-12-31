@@ -5,6 +5,7 @@
 #include "core/config.h"
 #include "core/crc32.h"
 #include "core/d0_parser.h"
+#include "core/hardware.h"
 #include "core/history.h"
 #include "core/meter_profiles.h"
 #include "core/provisioning.h"
@@ -296,8 +297,39 @@ void test_ring_logger() {
     TEST_ASSERT_EQUAL_STRING("visible", e.msg);
 }
 
+void test_flash_layout_and_hardware_defaults() {
+    ConfigData cfg;
+    setDefaultConfig(cfg);
+#if LUMIWATT_FLASH_512K
+    TEST_ASSERT_EQUAL_HEX32(0x077000UL, FLASH_CONFIG_SECTOR_0);
+    TEST_ASSERT_EQUAL_HEX32(0x078000UL, FLASH_CONFIG_SECTOR_1);
+    TEST_ASSERT_EQUAL_HEX32(0x079000UL, FLASH_HISTORY_SECTOR_0);
+    TEST_ASSERT_EQUAL_HEX32(0x07A000UL, FLASH_HISTORY_SECTOR_1);
+    TEST_ASSERT_EQUAL_HEX32(0x077000UL, FLASH_USER_DATA_START);
+    TEST_ASSERT_EQUAL_HEX32(0x07B000UL, FLASH_USER_DATA_END);
+    TEST_ASSERT_EQUAL_INT(0, LUMIWATT_ENABLE_TLS);
+    TEST_ASSERT_EQUAL_INT(0, LUMIWATT_ENABLE_OTA);
+    TEST_ASSERT_EQUAL_UINT16(512U, LUMIWATT_FLASH_SIZE_KB);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(OtaMode::Off), cfg.otaMode);
+#else
+    TEST_ASSERT_EQUAL_HEX32(0x0F7000UL, FLASH_CONFIG_SECTOR_0);
+    TEST_ASSERT_EQUAL_HEX32(0x0F8000UL, FLASH_CONFIG_SECTOR_1);
+    TEST_ASSERT_EQUAL_HEX32(0x0F9000UL, FLASH_HISTORY_SECTOR_0);
+    TEST_ASSERT_EQUAL_HEX32(0x0FA000UL, FLASH_HISTORY_SECTOR_1);
+    TEST_ASSERT_EQUAL_HEX32(0x0F7000UL, FLASH_USER_DATA_START);
+    TEST_ASSERT_EQUAL_HEX32(0x0FB000UL, FLASH_USER_DATA_END);
+    TEST_ASSERT_EQUAL_INT(1, LUMIWATT_ENABLE_TLS);
+    TEST_ASSERT_EQUAL_INT(1, LUMIWATT_ENABLE_OTA);
+    TEST_ASSERT_EQUAL_UINT16(1024U, LUMIWATT_FLASH_SIZE_KB);
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(OtaMode::Notify), cfg.otaMode);
+#endif
+    TEST_ASSERT_EQUAL_STRING("mqtt.error.tls_unsupported", errorKey(ErrorCode::TlsUnsupported));
+    TEST_ASSERT_EQUAL_STRING("ota.error.unsupported", errorKey(ErrorCode::OtaUnsupported));
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_flash_layout_and_hardware_defaults);
     RUN_TEST(test_crc_vectors);
     RUN_TEST(test_sha256_hex_validation);
     RUN_TEST(test_provisioning_block);

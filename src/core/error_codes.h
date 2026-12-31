@@ -22,9 +22,11 @@ enum class ErrorCode : uint8_t {
     OtaSha256Mismatch,
     OtaTooLarge,
     OtaHttpFailed,
+    OtaUnsupported,
     PinInvalid,
     PinBusy,
     MqttConnectFailed,
+    TlsUnsupported,
     FactoryResetConfirmRequired
 };
 
@@ -46,9 +48,11 @@ constexpr const char* errorKey(ErrorCode code) {
         case ErrorCode::OtaSha256Mismatch:           return "ota.error.sha256_mismatch";
         case ErrorCode::OtaTooLarge:                 return "ota.error.too_large";
         case ErrorCode::OtaHttpFailed:               return "ota.error.http_failed";
+        case ErrorCode::OtaUnsupported:              return "ota.error.unsupported";
         case ErrorCode::PinInvalid:                  return "pin.error.invalid";
         case ErrorCode::PinBusy:                     return "pin.error.busy";
         case ErrorCode::MqttConnectFailed:           return "mqtt.error.connect_failed";
+        case ErrorCode::TlsUnsupported:              return "mqtt.error.tls_unsupported";
         case ErrorCode::FactoryResetConfirmRequired: return "reset.error.confirm_required";
     }
     return "error.unknown";

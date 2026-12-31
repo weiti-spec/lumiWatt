@@ -1,18 +1,28 @@
 #ifndef LUMIWATT_CORE_STORAGE_INTERFACE_H
 #define LUMIWATT_CORE_STORAGE_INTERFACE_H
 
+#include "core/hardware.h"
 #include <stddef.h>
 #include <stdint.h>
 
 namespace lumiwatt {
 
 constexpr uint32_t LW_FLASH_SECTOR_SIZE = 4096UL;
+#if LUMIWATT_FLASH_512K
+constexpr uint32_t FLASH_CONFIG_SECTOR_0 = 0x077000UL;
+constexpr uint32_t FLASH_CONFIG_SECTOR_1 = 0x078000UL;
+constexpr uint32_t FLASH_HISTORY_SECTOR_0 = 0x079000UL;
+constexpr uint32_t FLASH_HISTORY_SECTOR_1 = 0x07A000UL;
+constexpr uint32_t FLASH_USER_DATA_START = 0x077000UL;
+constexpr uint32_t FLASH_USER_DATA_END = 0x07B000UL; // exclusive
+#else
 constexpr uint32_t FLASH_CONFIG_SECTOR_0 = 0x0F7000UL;
 constexpr uint32_t FLASH_CONFIG_SECTOR_1 = 0x0F8000UL;
 constexpr uint32_t FLASH_HISTORY_SECTOR_0 = 0x0F9000UL;
 constexpr uint32_t FLASH_HISTORY_SECTOR_1 = 0x0FA000UL;
 constexpr uint32_t FLASH_USER_DATA_START = 0x0F7000UL;
 constexpr uint32_t FLASH_USER_DATA_END = 0x0FB000UL; // exclusive
+#endif
 
 class IBlockStorage {
 public:

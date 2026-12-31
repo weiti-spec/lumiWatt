@@ -2,11 +2,14 @@
 #define LUMIWATT_NET_MQTT_HA_H
 
 #include "core/config.h"
+#include "core/hardware.h"
 #include "core/meter_reading.h"
 #include "core/ring_logger.h"
 #include <PubSubClient.h>
 #include <WiFiClient.h>
+#if LUMIWATT_ENABLE_TLS
 #include <WiFiClientSecure.h>
+#endif
 
 namespace lumiwatt {
 
@@ -20,7 +23,11 @@ public:
               uint32_t nowMs, uint32_t utcEpoch, uint32_t uptimeSec, int32_t rssi);
 
     bool isConnected();
+#if LUMIWATT_ENABLE_TLS
     bool isTlsActive() const { return tlsClient_ != nullptr; }
+#else
+    bool isTlsActive() const { return false; }
+#endif
 
 private:
     void releaseTls();
@@ -32,8 +39,10 @@ private:
 
     RingLogger& logger_;
     WiFiClient plainClient_;
+#if LUMIWATT_ENABLE_TLS
     BearSSL::WiFiClientSecure* tlsClient_;
     BearSSL::X509List* caCert_;
+#endif
     PubSubClient mqtt_;
     bool discoveryPublished_;
     uint32_t lastReconnectMs_;

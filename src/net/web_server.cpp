@@ -1,10 +1,13 @@
 #include "net/web_server.h"
 
+#include "core/hardware.h"
 #include "core/time_utils.h"
 #include "web/generated/web_assets.h"
 #include <ArduinoJson.h>
 #include <ESP8266WiFi.h>
+#if LUMIWATT_ENABLE_OTA
 #include <Updater.h>
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -133,6 +136,11 @@ void WebServerApp::handleStatus() {
     doc["deviceName"] = cfg.deviceName;
     doc["lang"] = LUMIWATT_LANG;
     doc["version"] = LUMIWATT_VERSION;
+    doc["hardware"] = LUMIWATT_HW_MODEL;
+    doc["flashKb"] = LUMIWATT_FLASH_SIZE_KB;
+    JsonObject cap = doc["capabilities"].to<JsonObject>();
+    cap["tls"] = (LUMIWATT_ENABLE_TLS != 0);
+    cap["ota"] = (LUMIWATT_ENABLE_OTA != 0);
     char ts[24];
     if (formatUtcIso8601(epoch, ts, sizeof(ts))) {
         doc["timestamp"] = ts;
@@ -384,6 +392,12 @@ void WebServerApp::handlePostConfig() {
         sendJsonError(400, valErr);
         return;
     }
+#if !LUMIWATT_ENABLE_TLS
+    if (next.mqttTlsEnabled != 0) {
+        sendJsonError(400, ErrorCode::TlsUnsupported);
+        return;
+    }
+#endif
 
     config_.data() = next;
     if (!config_.save()) {
@@ -446,6 +460,10 @@ void WebServerApp::handleSystemTime() {
 }
 
 void WebServerApp::handleOtaJson() {
+#if !LUMIWATT_ENABLE_OTA
+    sendJsonError(501, ErrorCode::OtaUnsupported);
+    return;
+#else
     if (server_.uri() == "/api/system/ota" && server_.method() == HTTP_POST && !server_.hasArg("plain")) {
         // Multipart upload completed
         if (uploadOk_) {
@@ -500,9 +518,13 @@ void WebServerApp::handleOtaJson() {
         return;
     }
     sendJsonError(400, ErrorCode::InvalidArgument);
+#endif
 }
 
 void WebServerApp::handleOtaUpload() {
+#if !LUMIWATT_ENABLE_OTA
+    uploadOk_ = false;
+#else
     HTTPUpload& upload = server_.upload();
     if (upload.status == UPLOAD_FILE_START) {
         uploadOk_ = false;
@@ -518,6 +540,7 @@ void WebServerApp::handleOtaUpload() {
         Update.end(false);
         uploadOk_ = false;
     }
+#endif
 }
 
 void WebServerApp::handleSystemReset() {

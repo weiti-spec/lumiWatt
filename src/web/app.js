@@ -149,12 +149,47 @@
   let timeSyncedOnce = false;
   let lastHistory = null;
   let showExport = true;
+  let caps = { tls: true, ota: true };
+
+  function applyCapabilities() {
+    if (!caps.tls) {
+      $('cfg-mqttTlsEnabled').checked = false;
+      $('cfg-mqttTlsEnabled').disabled = true;
+      $('mqtt-tls-fields').hidden = true;
+      $('mqtt-tls-unsupported').hidden = false;
+    } else {
+      $('cfg-mqttTlsEnabled').disabled = false;
+      $('mqtt-tls-unsupported').hidden = true;
+    }
+    if (!caps.ota) {
+      ['cfg-otaMode', 'cfg-otaTargetLang', 'btn-ota-check', 'btn-ota-install', 'ota-file', 'btn-ota-upload'].forEach((id) => {
+        const el = $(id);
+        if (el) el.disabled = true;
+      });
+      $('ota-unsupported').hidden = false;
+      $('ota-manual-card').hidden = true;
+    } else {
+      ['cfg-otaMode', 'cfg-otaTargetLang', 'btn-ota-check', 'btn-ota-install', 'ota-file', 'btn-ota-upload'].forEach((id) => {
+        const el = $(id);
+        if (el) el.disabled = false;
+      });
+      $('ota-unsupported').hidden = true;
+      $('ota-manual-card').hidden = false;
+    }
+  }
 
   async function loadStatus() {
     try {
       const s = await api('/api/status');
       $('device-title').textContent = s.deviceName || t('app.title');
       document.title = s.deviceName || t('app.title');
+      if (s.capabilities) {
+        caps = {
+          tls: s.capabilities.tls !== false,
+          ota: s.capabilities.ota !== false
+        };
+        applyCapabilities();
+      }
 
       // Offline NTP fallback: sync browser UTC epoch once if device has no clock yet
       if (!s.timestamp && !timeSyncedOnce) {
@@ -184,7 +219,7 @@
 
       $('st-sys').className = 'status-card ok';
       $('st-sys-val').textContent = `v${s.version || '?'}`;
-      $('st-sys-sub').textContent = `${fmtUptime(s.uptimeSec || 0)} · ${nf0.format(Math.round((s.freeHeap || 0) / 1024))} KB`;
+      $('st-sys-sub').textContent = `${s.hardware ? s.hardware + ' · ' : ''}${fmtUptime(s.uptimeSec || 0)} · ${nf0.format(Math.round((s.freeHeap || 0) / 1024))} KB`;
 
       if (m.hasPower) {
         $('live-power').textContent = nf0.format(m.powerW);
@@ -327,6 +362,7 @@
       setVal('cfg-syslogPort', c.syslogPort);
       setVal('cfg-otaMode', String(c.otaMode ?? 1));
       setVal('cfg-otaTargetLang', c.otaTargetLang || LANG);
+      applyCapabilities();
       updatePinHint();
     } catch (err) {
       showBanner(err.message, true);
@@ -389,7 +425,7 @@
       mqttRetain: $('cfg-mqttRetain').checked,
       haDiscoveryEnabled: $('cfg-haDiscoveryEnabled').checked,
       haDiscoveryPrefix: $('cfg-haDiscoveryPrefix').value.trim(),
-      mqttTlsEnabled: $('cfg-mqttTlsEnabled').checked,
+      mqttTlsEnabled: caps.tls ? $('cfg-mqttTlsEnabled').checked : false,
       mqttTlsInsecure: $('cfg-mqttTlsInsecure').checked,
       mqttTlsFingerprint: $('cfg-mqttTlsFingerprint').value.trim(),
       mqttCaCert: $('cfg-mqttCaCert').value.trim(),

@@ -96,15 +96,28 @@ Im Tab **USB-Stick / Datei** lässt sich die (gepatchte) `.bin`-Datei per Speich
 # i18n-Vollständigkeit prüfen (de, en, fr, es, it)
 python scripts/test_i18n.py
 
-# Native C++-Unit-Tests (SML/D0, CRC, Config, History, UTC)
-pio test -e native
+# Native C++-Unit-Tests (1 MB & 512 KB Flash-Layout: SML/D0, CRC, Config, History, UTC)
+pio test -e native -e native_512k
 
-# Alle 5 Sprach-Firmwares und den 2-Stufen-Updater bauen
+# Alle 5 ESP-01S-Release-Firmwares und den 2-Stufen-Updater bauen
 pio run -e esp01s_de -e esp01s_en -e esp01s_fr -e esp01s_es -e esp01s_it -e esp01s_updater
 
-# 1-MB-Flash-Budget und WLAN-Patcher prüfen
+# Lokale Builds für weitere ESP-01-Modelle (Beispiel: Deutsch)
+pio run -e esp01_1m_de       # ESP-01 (1 MB, schwarzes PCB)
+pio run -e esp01_512k_de     # ESP-01 (512 KB, blaues PCB, Lite ohne TLS/OTA)
+pio run -e esp01m_de         # ESP-01M / ESP-01F (1 MB intern, ESP8285)
+
+# Flash-Budgets (1 MB & 512 KB) und WLAN-Patcher prüfen
 python scripts/check_sizes.py
 python scripts/test_patcher.py
+```
+
+#### Lokales Flashen weiterer ESP-01-Modelle
+
+Alle ESP-01-Modelle werden im Flash-Modus `dout` an Offset `0x00000` geflasht (für `esp01_512k_*`, `esp01_1m_*` und `esp01m_*` erfolgt die Erstellung lokal per PlatformIO; `.release/` enthält weiterhin die `ESP-01S`-Release-Binaries):
+
+```sh
+esptool.py --chip esp8266 --port COM3 --baud 115200 write_flash -fm dout 0x00000 .pio/build/esp01_512k_de/firmware.bin
 ```
 
 #### Release & Versionierung (Git-Workflow)
@@ -115,7 +128,15 @@ python scripts/test_patcher.py
 
 ## Ziel-Hardware
 
-- **ESP-01S** (ESP8266EX, 1 MB Flash, gesteckt)
+Alle unterstützten ESP-01-Modelle nutzen die standardmäßige Volkszähler-kompatible UART0-Belegung (`RX = GPIO3`, `TX = GPIO1` mit Schmitt-Trigger, USB-C nur zur Stromversorgung).
+
+| Modell | MCU | Flash | PlatformIO-Envs | Flash-Layout | TLS / OTA | Hinweise |
+| :--- | :--- | ---: | :--- | :--- | :--- | :--- |
+| **ESP-01S** | ESP8266EX | 1 MB | `esp01s_{de,en,fr,es,it}` + `esp01s_updater` | `ld/lumiwatt_1m.ld` | Voll (TLS + 2-Stufen-OTA) | Primäres Release-Target; interne Pull-ups, blaue LED auf `GPIO2` |
+| **ESP-01 (1 MB)** | ESP8266EX | 1 MB | `esp01_1m_{de,en,fr,es,it}` | `ld/lumiwatt_1m.ld` | Voll (TLS + 2-Stufen-OTA) | Schwarzes PCB; lokal gebaut; `DOUT`-Flash-Modus |
+| **ESP-01 (512 KB)** | ESP8266EX | 512 KB | `esp01_512k_{de,en,fr,es,it}` | `ld/lumiwatt_512k.ld` | Deaktiviert (Lite-Build) | Klassisches blaues PCB; ohne BearSSL/TLS & OTA; blaue LED teilt `GPIO1` (TX); keine internen 10 kΩ Pull-ups an `CH_PD`/`RST`/`GPIO0`/`GPIO2` |
+| **ESP-01M / ESP-01F** | ESP8285 | 1 MB (intern) | `esp01m_{de,en,fr,es,it}` | `ld/lumiwatt_1m.ld` | Voll (TLS + 2-Stufen-OTA) | Lokal gebaut; zwingend `DOUT`-Flash-Modus für internen ESP8285-Flash |
+
 - **IR Lese-Schreib-Kopf** (Volkszähler-kompatibel, RX `GPIO3` / TX `GPIO1` mit Schmitt-Trigger, USB-C nur zur Stromversorgung)
 - **Referenzzähler #1:** **Iskra MT631-D1A52 (2023)** (SML 1.04, 9600 8N1) — erweiterbar durch deklarative Zählerprofile
 
