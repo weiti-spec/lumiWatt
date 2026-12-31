@@ -1,6 +1,6 @@
 # LumiWatt Wiki — Index
 
-Stand: 2026-12-29 · Version: `0.1.0`
+Stand: 2026-12-31 · Version: `0.1.1`
 
 ## Architektur
 

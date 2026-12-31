@@ -16,7 +16,7 @@ LANGS = ("de", "en", "fr", "es", "it")
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Export LumiWatt .bin files to dist/<tag>/")
-    parser.add_argument("--tag", default="v0.1.0", help="Release tag (default: v0.1.0)")
+    parser.add_argument("--tag", default="v0.1.1", help="Release tag (default: v0.1.1)")
     args = parser.parse_args()
 
     tag = args.tag
