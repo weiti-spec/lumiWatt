@@ -7,7 +7,7 @@ Stand: 2026-12-29 · Version: `0.1.0`
 - `src/core/` — Plattformunabhängige Kernlogik (kein `Arduino.h`, feste Puffer, `enum class` Error-Codes, sprachneutrale i18n-Keys):
   - `crc32.*` — IEEE-802.3-CRC32, SML-1.04-CRC-16/X-25, SHA-256-Hex-Helpers
   - `time_utils.*` — UTC-ISO-8601-Formatierung (`null` bei nicht synchronisierter Uhr) & 15-Minuten-Buckets
-  - `provisioning.*` — Gepackter 151-Byte-Block `LUMIWATT_WIFI_V1`
+  - `provisioning.*` — Gepackter 168-Byte-Block `LUMIWATT_WIFI_V2` (WLAN + DHCP/statische IP)
   - `config.*` — Ping-Pong-Config-Storage (`0x0F7000–0x0F8FFF`), `schemaVersion`-Migration, Startpriorität, Power-Cycle-Reset
   - `history.*` — 24h-Ringpuffer (96 × 15 min) als 2×4-KB-Append-Log (`0x0F9000–0x0FAFFF`)
   - `meter_profiles.*` — Deklarative Zählerprofil-Tabelle (Referenz: `iskra_mt631`)
@@ -17,6 +17,7 @@ Stand: 2026-12-29 · Version: `0.1.0`
 - `src/net/` — `WebServerApp`, `MqttHaClient` (dynamische TLS-Allokation), `OtaManager` (1-/2-Stufen-OTA)
 - `src/web/` — Zero-Graphics-SPA (HTML5 `<canvas>`), `i18n/{de,en,fr,es,it}.json`, gebündelt per `scripts/build_web.py`
 - `updater/` — Sprachneutrales `lumiwatt-updater.bin` für 2-Stufen-OTA mit Recovery-AP-Fallback
+- `tools/` — Lokaler Patcher & Deployer (`wifi-patcher.html`, 5 Sprachen `de, en, fr, es, it`), zero-dependency Helper-Server (`patcher_server.py`, `127.0.0.1` für Web Serial & Tasmota-`/u2`-Proxy) und CLI-Patcher (`patch_wifi.py`)
 
 ## 1-MB-Flash-Layout (`ld/lumiwatt_1m.ld`)
 

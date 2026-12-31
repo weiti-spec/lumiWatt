@@ -34,14 +34,21 @@ LumiWatt wird als schlankes Einzel-Binary pro Sprache veröffentlicht:
 
 Fertige Release-Dateien liegen im `releases`-Branch unter `.release/<version>/`. Ein späterer Sprachwechsel ist jederzeit verlustfrei per OTA in den Einstellungen möglich.
 
-### 2. Optional: WLAN-Zugangsdaten vor dem Flashen einbetten
+### 2. Optional: WLAN-Zugangsdaten einbetten & direkt aufspielen
 
-Wenn sich der ESP-01S beim ersten Start direkt mit deinem Heim-WLAN verbinden soll, kannst du SSID, Passwort und optional den Gerätenamen vor dem Flashen lokal in die `.bin`-Datei schreiben:
+Mit dem erweiterten **Patcher & Deployer** ([tools/wifi-patcher.html](tools/wifi-patcher.html)) kannst du SSID, Passwort und optional den Gerätenamen lokal in die `.bin`-Datei einbetten **und** sie anschließend direkt aufspielen oder speichern:
 
-- **Im Browser (empfohlen, 100 % lokal):** Datei [tools/wifi-patcher.html](tools/wifi-patcher.html) öffnen, `.bin`-Datei auswählen, WLAN-Daten eingeben und `lumiwatt-<lang>-patched.bin` herunterladen. Die Zugangsdaten verlassen deinen Rechner nicht.
-- **Per Python-CLI:**
+- **Empfohlen (alle Funktionen inkl. USB-Serial & Tasmota-Status):**
+  ```sh
+  python tools/patcher_server.py
+  ```
+  Startet einen schlanken, rein lokalen Server auf `http://127.0.0.1:8765` (ohne Zusatzpakete) und öffnet [tools/wifi-patcher.html](tools/wifi-patcher.html) im Browser.
+- **Standalone:** [tools/wifi-patcher.html](tools/wifi-patcher.html) lässt sich auch direkt per Doppelklick (`file://`) öffnen — dann stehen USB-Stick-Speicherung/Download und ein Tasmota-Upload-Formular bereit (für **Web Serial** verlangen Chrome/Edge zwingend `http://localhost`).
+- **Per Python-CLI (nur WLAN / optional statische IP patchen):**
   ```sh
   python tools/patch_wifi.py lumiwatt-de.bin --ssid "DEIN_WLAN" --password "DEIN_PASSWORT" --name "LumiWatt"
+  # optional mit statischer IPv4 (Standard ist DHCP):
+  python tools/patch_wifi.py lumiwatt-de.bin --ssid "DEIN_WLAN" --password "DEIN_PASSWORT" --ip 192.168.178.50 --gateway 192.168.178.1 --subnet 255.255.255.0 --dns 192.168.178.1
   ```
   Optional lässt sich das Ergebnis prüfen:
   ```sh
@@ -50,21 +57,27 @@ Wenn sich der ESP-01S beim ersten Start direkt mit deinem Heim-WLAN verbinden so
 
 ### 3. Auf den ESP-01S flashen
 
-#### Weg A: Wechsel von Tasmota (Web-OTA)
-1. Öffne die Weboberfläche deines vorhandenen Tasmota-Lesekopfs.
-2. Wähle **Firmware Upgrade** → **Upgrade by file upload**.
-3. Lade deine (gepatchte) `lumiwatt-<lang>.bin` hoch und warte den automatischen Neustart ab.
+#### Weg A: Direkt per Patcher & Deployer (Tasmota HTTP Web-OTA)
+1. Starte `python tools/patcher_server.py` und wähle deine `lumiwatt-<lang>.bin` (oder ohne Patch `tasmota-minimal.bin.gz`).
+2. Wähle den Tab **Tasmota (HTTP OTA)**, gib die lokale IP-Adresse (z. B. `192.168.178.50`) und optional das Web-Passwort ein.
+3. Klicke auf **Auf Tasmota aufspielen** (überträgt per `POST /u2` inkl. `Referer` und Statusprüfung).
 
-> **Tipp:** Meldet Tasmota zu wenig freien Programmspeicher, flashe zuerst `tasmota-minimal.bin` und anschließend `lumiwatt-<lang>.bin`.
+*Alternativ manuell in der Tasmota-Weboberfläche:* **Firmware Upgrade → Upgrade by file upload**.
 
-#### Weg B: USB-ESP01-Programmer (`esptool`)
+> **Tipp:** Meldet Tasmota zu wenig freien Programmspeicher, spiele zuerst `tasmota-minimal.bin.gz` (ohne WLAN-Patch) und anschließend `lumiwatt-<lang>.bin` auf.
+
+#### Weg B: Direkt per Patcher & Deployer (USB-ESP01-Programmer) oder `esptool`
 1. Stecke den ESP-01S im Flash-Modus (`GPIO0` auf `GND`) in einen USB-ESP01-Programmer.
-2. Flashe die Firmware mit `dout`-Modus:
+2. Wähle im Patcher (`http://127.0.0.1:8765`, Chrome/Edge/Opera) den Tab **USB-Programmer (ESP-01S)** und klicke auf **Mit USB-Programmer verbinden & flashen** (`0x00000`, `dout`).
+3. *Alternativ per CLI:*
    ```sh
    esptool.py --chip esp8266 --port COM3 --baud 115200 write_flash -fm dout 0x00000 lumiwatt-de-patched.bin
    ```
    *(Unter Linux/macOS den Port z. B. durch `/dev/ttyUSB0` ersetzen.)*
-3. Stecke den ESP-01S wieder auf den IR-Lesekopf und versorge ihn über USB-C mit Strom.
+4. Stecke den ESP-01S wieder auf den IR-Lesekopf und versorge ihn über USB-C mit Strom.
+
+#### Weg C: Auf USB-Speicherstick / Datei speichern
+Im Tab **USB-Stick / Datei** lässt sich die (gepatchte) `.bin`-Datei per Speicher-Dialog (`showSaveFilePicker`) direkt auf einen USB-Stick schreiben oder klassisch herunterladen.
 
 ### 4. Erster Start & Einrichtung
 

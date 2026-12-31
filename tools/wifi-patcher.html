@@ -4,37 +4,415 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>LumiWatt Wi-Fi .bin Patcher</title>
+  <title>LumiWatt Firmware Patcher &amp; Deployer</title>
   <style>
     :root {
-      --bg: #f4f6f9; --surface: #fff; --text: #16202a; --muted: #5c6b7a;
-      --border: #dce3ec; --accent: #0a7f5a; --danger: #c81e1e;
+      --bg-light: #f4f6f9;
+      --surface-light: #ffffff;
+      --surface-alt-light: #eef2f6;
+      --text-light: #16202a;
+      --muted-light: #526273;
+      --border-light: #cbd5e1;
+      --accent-light: #0a7f5a;
+      --accent-hover-light: #08684a;
+      --accent-text-light: #ffffff;
+      --danger-light: #b91c1c;
+      --danger-bg-light: #fef2f2;
+      --warn-light: #92400e;
+      --warn-bg-light: #fffbeb;
+      --warn-border-light: #f59e0b;
+      --ok-bg-light: #ecfdf5;
+
+      --bg-dark: #0f141c;
+      --surface-dark: #18202c;
+      --surface-alt-dark: #121923;
+      --text-dark: #e8eef5;
+      --muted-dark: #94a3b8;
+      --border-dark: #334155;
+      --accent-dark: #34d399;
+      --accent-hover-dark: #6ee7b7;
+      --accent-text-dark: #062b1f;
+      --danger-dark: #f87171;
+      --danger-bg-dark: #2c1416;
+      --warn-dark: #fbbf24;
+      --warn-bg-dark: #271f0e;
+      --warn-border-dark: #d97706;
+      --ok-bg-dark: #0f2922;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --accent: var(--accent-light);
+      --accent-hover: var(--accent-hover-light);
+      --accent-text: var(--accent-text-light);
+      --danger: var(--danger-light);
+      --danger-bg: var(--danger-bg-light);
+      --warn: var(--warn-light);
+      --warn-bg: var(--warn-bg-light);
+      --warn-border: var(--warn-border-light);
+      --ok-bg: var(--ok-bg-light);
+
       color-scheme: light dark;
+      accent-color: var(--accent);
     }
+
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #0f141c; --surface: #18202c; --text: #e8eef5; --muted: #94a3b8; --border: #2a3647; --accent: #34d399; --danger: #f87171; }
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --accent: var(--accent-dark);
+        --accent-hover: var(--accent-hover-dark);
+        --accent-text: var(--accent-text-dark);
+        --danger: var(--danger-dark);
+        --danger-bg: var(--danger-bg-dark);
+        --warn: var(--warn-dark);
+        --warn-bg: var(--warn-bg-dark);
+        --warn-border: var(--warn-border-dark);
+        --ok-bg: var(--ok-bg-dark);
+      }
     }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
+        --accent-text: light-dark(var(--accent-text-light), var(--accent-text-dark));
+        --danger: light-dark(var(--danger-light), var(--danger-dark));
+        --danger-bg: light-dark(var(--danger-bg-light), var(--danger-bg-dark));
+        --warn: light-dark(var(--warn-light), var(--warn-dark));
+        --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+        --warn-border: light-dark(var(--warn-border-light), var(--warn-border-dark));
+        --ok-bg: light-dark(var(--ok-bg-light), var(--ok-bg-dark));
+      }
+    }
+
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 1rem; }
-    .card { max-width: 560px; margin: 1.5rem auto; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; padding: 1.25rem; }
-    .head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
-    h1 { margin: 0; font-size: 1.25rem; }
-    p { color: var(--muted); font-size: .9rem; }
-    .field { display: flex; flex-direction: column; gap: .25rem; margin-bottom: .85rem; }
-    label { font-weight: 600; font-size: .88rem; }
-    input, select { padding: .5rem .65rem; border: 1px solid var(--border); border-radius: .45rem; background: var(--bg); color: var(--text); font: inherit; }
-    input:user-invalid { border-color: var(--danger); }
-    button { background: var(--accent); color: #fff; border: 0; border-radius: .45rem; padding: .6rem 1rem; font-weight: 600; cursor: pointer; width: 100%; }
-    #status { margin-top: .85rem; font-size: .9rem; }
-    .err { color: var(--danger); }
-    .ok { color: var(--accent); }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 1rem;
+    }
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+    .card {
+      max-width: 680px;
+      margin: 1rem auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: .85rem;
+      padding: 1.25rem;
+    }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .75rem;
+      flex-wrap: wrap;
+      margin-block-end: .5rem;
+    }
+    h1 { margin: 0; font-size: 1.3rem; }
+    h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
+    p { margin: 0 0 .75rem; color: var(--muted); font-size: .92rem; }
+    .hint { display: block; color: var(--muted); font-size: .84rem; }
+    .section {
+      border-block-start: 1px solid var(--border);
+      padding-block-start: 1rem;
+      margin-block-start: 1rem;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: .25rem;
+      margin-block-end: .95rem;
+    }
+    label { font-weight: 600; font-size: .9rem; }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      margin-block-end: .75rem;
+    }
+    .check-row input[type="checkbox"] {
+      width: 1.15rem;
+      height: 1.15rem;
+      margin: 0;
+      flex: none;
+    }
+    .check-row label { font-weight: 600; cursor: pointer; }
+    input[type="text"],
+    input[type="password"],
+    input[type="file"],
+    select {
+      width: 100%;
+      font: inherit;
+      font-size: max(1rem, 1em);
+      min-height: 44px;
+      padding: .5rem .7rem;
+      border: 1px solid var(--border);
+      border-radius: .45rem;
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    #lang { width: auto; min-width: 120px; }
+    .pass-wrap {
+      display: flex;
+      gap: .4rem;
+      align-items: stretch;
+    }
+    .pass-wrap input { flex: 1 1 auto; }
+    .btn-ghost {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      width: auto;
+      padding: .45rem .8rem;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+    .btn-ghost:hover { border-color: var(--accent); }
+    :is(input, select, textarea):user-invalid {
+      border-color: var(--danger);
+      background: var(--danger-bg);
+    }
+    .error-msg {
+      display: none;
+      color: var(--danger);
+      font-size: .85rem;
+      margin-block-start: .15rem;
+    }
+    :is(input, select):user-invalid + .error-msg { display: block; }
+    :focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    fieldset {
+      border: 1px solid var(--border);
+      border-radius: .6rem;
+      padding: .85rem 1rem .25rem;
+      margin: .75rem 0 0;
+    }
+    legend { font-weight: 700; font-size: .92rem; padding: 0 .35rem; }
+    .wifi-fields[hidden] { display: none; }
+    .meta-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: .5rem;
+      padding: .65rem .85rem;
+      font-size: .86rem;
+      margin-block-end: .75rem;
+      display: grid;
+      gap: .25rem;
+    }
+    .meta-box code,
+    .cmd-box code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .82rem;
+      word-break: break-all;
+    }
+    .callout {
+      border-radius: .5rem;
+      padding: .7rem .85rem;
+      font-size: .88rem;
+      margin-block-end: .85rem;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .callout.warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--text);
+    }
+    .callout.ok {
+      background: var(--ok-bg);
+      border-color: var(--accent);
+    }
+    .callout.err {
+      background: var(--danger-bg);
+      border-color: var(--danger);
+    }
+    .callout code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .84rem;
+    }
+    .tablist {
+      display: flex;
+      overflow-x: auto;
+      border-block-end: 1px solid var(--border);
+      margin-block-start: .5rem;
+    }
+    .tab-btn {
+      flex: none;
+      position: relative;
+      background: transparent;
+      color: var(--muted);
+      border: 0;
+      border-radius: 0;
+      min-height: 44px;
+      padding: .6rem .95rem;
+      font: inherit;
+      font-weight: 600;
+      font-size: .92rem;
+      cursor: pointer;
+      white-space: nowrap;
+      width: auto;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn[aria-selected="true"] { color: var(--accent); }
+    .tab-btn[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--accent);
+    }
+    /* No padding/border/margin/background directly on [role="tabpanel"] */
+    .panel-body {
+      padding-block-start: 1rem;
+    }
+    .steps-list {
+      margin: 0 0 .85rem;
+      padding-inline-start: 1.25rem;
+      font-size: .88rem;
+      color: var(--muted);
+    }
+    .steps-list li { margin-block-end: .25rem; }
+    .row-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: .75rem;
+    }
+    .badge-field {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      padding: .5rem .7rem;
+      border: 1px solid var(--border);
+      border-radius: .45rem;
+      background: var(--surface-alt);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .9rem;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+      margin-block: .6rem;
+    }
+    button {
+      background: var(--accent);
+      color: var(--accent-text);
+      border: 0;
+      border-radius: .45rem;
+      min-height: 44px;
+      padding: .55rem 1rem;
+      font: inherit;
+      font-weight: 600;
+      font-size: .94rem;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-ghost:hover:not(:disabled) { background: var(--surface-alt); }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+    .btn-danger:hover:not(:disabled) { opacity: .9; background: var(--danger); }
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-alt); }
+    progress {
+      width: 100%;
+      height: .9rem;
+      margin-block: .4rem .2rem;
+    }
+    .log-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: .45rem;
+      padding: .65rem .75rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .8rem;
+      line-height: 1.4;
+      max-height: 200px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: .5rem 0 0;
+    }
+    details {
+      margin-block-start: .75rem;
+      border: 1px solid var(--border);
+      border-radius: .45rem;
+      padding: .5rem .75rem;
+      background: var(--surface-alt);
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: .88rem;
+      min-height: 32px;
+      display: flex;
+      align-items: center;
+    }
+    .cmd-box {
+      display: flex;
+      gap: .5rem;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-block-start: .5rem;
+    }
+    .cmd-box pre {
+      flex: 1 1 260px;
+      margin: 0;
+      padding: .5rem .65rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: .35rem;
+      overflow-x: auto;
+    }
+    .status-msg {
+      margin-block-start: .6rem;
+      font-size: .9rem;
+      font-weight: 500;
+    }
+    .status-msg.err { color: var(--danger); }
+    .status-msg.ok { color: var(--accent); }
+    .status-msg.warn { color: var(--warn); }
   </style>
 </head>
 <body>
   <main class="card">
     <div class="head">
-      <h1 id="t-title">LumiWatt Wi-Fi Patcher</h1>
-      <select id="lang" aria-label="Language">
+      <h1 id="t-title" data-i18n="title">LumiWatt Firmware Patcher &amp; Deployer</h1>
+      <select id="lang" aria-label="Language" data-i18n-aria-label="langLabel">
         <option value="de">Deutsch</option>
         <option value="en">English</option>
         <option value="fr">Français</option>
@@ -42,116 +420,2051 @@
         <option value="it">Italiano</option>
       </select>
     </div>
-    <p id="t-desc"></p>
-    <form id="form">
-      <div class="field"><label for="file" id="t-file"></label><input id="file" type="file" accept=".bin" required></div>
-      <div class="field"><label for="ssid" id="t-ssid"></label><input id="ssid" type="text" maxlength="32" required></div>
-      <div class="field"><label for="pass" id="t-pass"></label><input id="pass" type="password" maxlength="64"></div>
-      <div class="field"><label for="name" id="t-name"></label><input id="name" type="text" maxlength="32" placeholder="LumiWatt"></div>
-      <button type="submit" id="t-submit"></button>
+    <p data-i18n="desc"></p>
+
+    <form id="patch-form" novalidate>
+      <div class="field">
+        <label for="file" data-i18n="fileLabel"></label>
+        <span class="hint" id="file-hint" data-i18n="fileHint"></span>
+        <input id="file" name="file" type="file" accept=".bin,.bin.gz,.gz" required aria-describedby="file-hint" data-error="file-error">
+        <div id="file-error" class="error-msg">
+          <span role="img" aria-label="Error" data-i18n-aria-label="errorIcon">❌</span>
+          <span data-i18n="errNoFile"></span>
+        </div>
+      </div>
+
+      <div id="file-info" class="meta-box" hidden aria-live="polite"></div>
+
+      <fieldset>
+        <legend data-i18n="wifiSection"></legend>
+        <div class="check-row">
+          <input id="embed-wifi" name="embedWifi" type="checkbox" checked>
+          <label for="embed-wifi" data-i18n="embedWifi"></label>
+        </div>
+        <div id="wifi-no-marker-note" class="callout warn" hidden data-i18n="noMarkerInfo"></div>
+        <div id="wifi-fields" class="wifi-fields">
+          <div class="field">
+            <label for="ssid" data-i18n="ssidLabel"></label>
+            <input id="ssid" name="ssid" type="text" maxlength="32" autocorrect="off" autocapitalize="none" spellcheck="false" autocomplete="off" required data-error="ssid-error">
+            <div id="ssid-error" class="error-msg">
+              <span role="img" aria-label="Error" data-i18n-aria-label="errorIcon">❌</span>
+              <span data-i18n="errSsidRequired"></span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="pass" data-i18n="passLabel"></label>
+            <div class="pass-wrap">
+              <input id="pass" name="pass" type="password" maxlength="64" autocomplete="off">
+              <button type="button" id="toggle-pass" class="btn-ghost" aria-pressed="false" data-i18n="showBtn"></button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="name" data-i18n="nameLabel"></label>
+            <input id="name" name="name" type="text" maxlength="32" placeholder="LumiWatt" autocorrect="off" autocapitalize="none" spellcheck="false" autocomplete="off">
+          </div>
+
+          <fieldset style="margin-block-end:.85rem">
+            <legend data-i18n="ipModeLabel"></legend>
+            <div class="actions" style="margin-block:.2rem .5rem;gap:1.25rem">
+              <div class="check-row" style="margin-block-end:0">
+                <input id="ip-mode-dhcp" name="ipMode" type="radio" value="dhcp" checked>
+                <label for="ip-mode-dhcp" data-i18n="ipModeDhcp"></label>
+              </div>
+              <div class="check-row" style="margin-block-end:0">
+                <input id="ip-mode-static" name="ipMode" type="radio" value="static">
+                <label for="ip-mode-static" data-i18n="ipModeStatic"></label>
+              </div>
+            </div>
+            <div id="wifi-v1-note" class="callout warn" hidden data-i18n="v1NoStaticIpNote"></div>
+            <div id="static-ip-fields" class="row-2" hidden>
+              <div class="field">
+                <label for="static-ip" data-i18n="staticIpLabel"></label>
+                <input id="static-ip" name="staticIp" type="text" inputmode="decimal" placeholder="192.168.178.50" autocorrect="off" autocapitalize="none" spellcheck="false" autocomplete="off" pattern="(\d{1,3}\.){3}\d{1,3}">
+              </div>
+              <div class="field">
+                <label for="static-gateway" data-i18n="staticGatewayLabel"></label>
+                <input id="static-gateway" name="staticGateway" type="text" inputmode="decimal" placeholder="192.168.178.1" autocorrect="off" autocapitalize="none" spellcheck="false" autocomplete="off" pattern="(\d{1,3}\.){3}\d{1,3}">
+              </div>
+              <div class="field">
+                <label for="static-subnet" data-i18n="staticSubnetLabel"></label>
+                <input id="static-subnet" name="staticSubnet" type="text" inputmode="decimal" value="255.255.255.0" placeholder="255.255.255.0" autocorrect="off" autocapitalize="none" spellcheck="false" autocomplete="off" pattern="(\d{1,3}\.){3}\d{1,3}">
+              </div>
+              <div class="field">
+                <label for="static-dns" data-i18n="staticDnsLabel"></label>
+                <span class="hint" data-i18n="staticDnsHint"></span>
+                <input id="static-dns" name="staticDns" type="text" inputmode="decimal" placeholder="192.168.178.1" autocorrect="off" autocapitalize="none" spellcheck="false" autocomplete="off" pattern="(\d{1,3}\.){3}\d{1,3}">
+              </div>
+            </div>
+          </fieldset>
+        </div>
+      </fieldset>
     </form>
-    <div id="status" role="status" aria-live="polite"></div>
+
+    <section class="section" aria-labelledby="deploy-heading">
+      <h2 id="deploy-heading" data-i18n="deployHeading"></h2>
+
+      <div class="tablist" role="tablist" aria-label="Deploy target" data-i18n-aria-label="deployTabsLabel">
+        <button type="button" class="tab-btn" role="tab" id="tab-serial" aria-selected="true" tabindex="0" data-panel="panel-serial" data-i18n="tabSerial"></button>
+        <button type="button" class="tab-btn" role="tab" id="tab-tasmota" aria-selected="false" tabindex="-1" data-panel="panel-tasmota" data-i18n="tabTasmota"></button>
+        <button type="button" class="tab-btn" role="tab" id="tab-usb" aria-selected="false" tabindex="-1" data-panel="panel-usb" data-i18n="tabUsb"></button>
+      </div>
+
+      <!-- Tab 1: USB-ESP01-Programmer (Web Serial) -->
+      <div role="tabpanel" id="panel-serial" aria-labelledby="tab-serial" tabindex="0">
+        <div class="panel-body">
+          <div id="serial-cap-banner" class="callout warn" hidden></div>
+
+          <ol class="steps-list">
+            <li data-i18n="serialStep1"></li>
+            <li data-i18n="serialStep2"></li>
+            <li data-i18n="serialStep3"></li>
+          </ol>
+
+          <div class="row-2">
+            <div class="field">
+              <label for="serial-baud" data-i18n="serialBaudLabel"></label>
+              <select id="serial-baud" name="serialBaud">
+                <option value="115200" selected data-i18n="serialBaudRecommended">115200</option>
+                <option value="230400">230400</option>
+                <option value="74880">74880</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="serial-reset-mode" data-i18n="serialResetModeLabel"></label>
+              <select id="serial-reset-mode" name="serialResetMode">
+                <option value="auto" selected data-i18n="serialResetAuto"></option>
+                <option value="manual" data-i18n="serialResetManual"></option>
+              </select>
+            </div>
+            <div class="field">
+              <span style="font-weight:600;font-size:.9rem" data-i18n="serialOffsetLabel"></span>
+              <div class="badge-field">0x00000 (DOUT)</div>
+            </div>
+          </div>
+
+          <div class="check-row">
+            <input id="serial-reboot" type="checkbox" checked>
+            <label for="serial-reboot" data-i18n="serialReboot"></label>
+          </div>
+
+          <div class="actions">
+            <button type="button" id="btn-flash-serial" data-i18n="serialFlashBtn"></button>
+            <button type="button" id="btn-abort-serial" class="btn-danger" hidden data-i18n="serialAbortBtn"></button>
+          </div>
+
+          <div id="serial-progress-wrap" hidden>
+            <progress id="serial-progress" max="100" value="0"></progress>
+            <div id="serial-progress-text" class="hint"></div>
+          </div>
+          <div id="serial-status" class="status-msg" role="status" aria-live="polite"></div>
+          <pre id="serial-log" class="log-box" role="log" aria-live="polite" hidden></pre>
+
+          <details>
+            <summary data-i18n="serialFallbackTitle"></summary>
+            <div class="cmd-box">
+              <pre><code id="esptool-cmd"></code></pre>
+              <button type="button" class="btn-ghost" id="btn-copy-esptool" data-i18n="copyBtn"></button>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- Tab 2: Tasmota HTTP Web-OTA -->
+      <div role="tabpanel" id="panel-tasmota" aria-labelledby="tab-tasmota" hidden="until-found">
+        <div class="panel-body">
+          <div id="tasmota-mode-banner" class="callout"></div>
+
+          <div class="field">
+            <label for="tasmota-host" data-i18n="tasmotaHostLabel"></label>
+            <span class="hint" id="tasmota-host-hint" data-i18n="tasmotaHostHint"></span>
+            <input id="tasmota-host" name="tasmotaHost" type="text" placeholder="192.168.178.50" autocorrect="off" autocapitalize="none" spellcheck="false" autocomplete="off" aria-describedby="tasmota-host-hint">
+          </div>
+
+          <details>
+            <summary data-i18n="tasmotaAuthTitle"></summary>
+            <div class="row-2" style="margin-block-start:.65rem">
+              <div class="field">
+                <label for="tasmota-user" data-i18n="tasmotaUserLabel"></label>
+                <input id="tasmota-user" type="text" value="admin" autocorrect="off" autocapitalize="none" spellcheck="false" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="tasmota-pass" data-i18n="tasmotaPassLabel"></label>
+                <div class="pass-wrap">
+                  <input id="tasmota-pass" type="password" autocomplete="off">
+                  <button type="button" id="toggle-tasmota-pass" class="btn-ghost" aria-pressed="false" data-i18n="showBtn"></button>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <div class="actions" style="margin-block-start:.9rem">
+            <button type="button" id="btn-tasmota-check" class="btn-secondary" hidden data-i18n="tasmotaCheckBtn"></button>
+            <button type="button" id="btn-tasmota-upload" data-i18n="tasmotaUploadBtn"></button>
+          </div>
+
+          <progress id="tasmota-progress" max="100" value="0" hidden></progress>
+          <div id="tasmota-status" class="status-msg" role="status" aria-live="polite"></div>
+
+          <div id="tasmota-minimal-tip" class="callout warn" style="margin-block-start:.75rem" data-i18n="tasmotaMinimalTip"></div>
+
+          <details>
+            <summary data-i18n="tasmotaFallbackTitle"></summary>
+            <div class="cmd-box">
+              <pre><code id="curl-cmd"></code></pre>
+              <button type="button" class="btn-ghost" id="btn-copy-curl" data-i18n="copyBtn"></button>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- Tab 3: USB Stick / Save File -->
+      <div role="tabpanel" id="panel-usb" aria-labelledby="tab-usb" hidden="until-found">
+        <div class="panel-body">
+          <p data-i18n="usbDesc"></p>
+
+          <div class="field">
+            <label for="out-filename" data-i18n="outFilenameLabel"></label>
+            <input id="out-filename" type="text" value="lumiwatt-patched.bin" autocorrect="off" autocapitalize="none" spellcheck="false">
+          </div>
+
+          <div class="actions">
+            <button type="button" id="btn-save-usb" data-i18n="usbSaveBtn"></button>
+            <button type="button" id="btn-download" class="btn-secondary" data-i18n="usbDownloadBtn"></button>
+          </div>
+
+          <div id="usb-no-picker-note" class="hint" hidden data-i18n="usbNoPickerNote"></div>
+          <div id="usb-status" class="status-msg" role="status" aria-live="polite"></div>
+          <div id="checksum-box" class="meta-box" hidden style="margin-block-start:.75rem"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hidden sibling form for standalone file:// Tasmota upload fallback -->
+    <form id="tasmota-direct-form" method="POST" enctype="multipart/form-data" target="_blank" hidden>
+      <input id="tasmota-direct-file" type="file" name="u2">
+    </form>
   </main>
+
+  <script type="application/json" id="i18n-data">
+  {
+    "de": {
+      "title": "LumiWatt Firmware Patcher & Deployer",
+      "langLabel": "Sprache",
+      "desc": "100 % lokal im Browser — WLAN-Zugangsdaten und Firmware verlassen niemals dein Heimnetz.",
+      "fileLabel": "Firmware-Datei (.bin oder .bin.gz)",
+      "fileHint": "Z. B. lumiwatt-de.bin (mit WLAN-Patch) oder tasmota-minimal.bin.gz (ohne Patch).",
+      "errorIcon": "Fehler",
+      "errNoFile": "Bitte zuerst eine Firmware-Datei auswählen.",
+      "wifiSection": "WLAN-Vorkonfiguration (optional)",
+      "embedWifi": "WLAN-Zugangsdaten in Firmware einbetten",
+      "noMarkerInfo": "Kein LUMIWATT_WIFI_V2-/V1-Block erkannt (z. B. tasmota-minimal). Die Datei wird unverändert übertragen.",
+      "ssidLabel": "WLAN-SSID (max. 32 UTF-8 Bytes)",
+      "errSsidRequired": "Bitte eine WLAN-SSID eingeben oder das Einbetten deaktivieren.",
+      "passLabel": "WLAN-Passwort (max. 64 UTF-8 Bytes)",
+      "nameLabel": "Gerätename (optional, max. 32 UTF-8 Bytes)",
+      "ipModeLabel": "IP-Konfiguration",
+      "ipModeDhcp": "DHCP (automatisch)",
+      "ipModeStatic": "Statische IP-Adresse",
+      "staticIpLabel": "IP-Adresse",
+      "staticGatewayLabel": "Gateway",
+      "staticSubnetLabel": "Subnetzmaske",
+      "staticDnsLabel": "DNS-Server (optional)",
+      "staticDnsHint": "Leer = Gateway verwenden",
+      "v1NoStaticIpNote": "Ältere LUMIWATT_WIFI_V1-Firmware erkannt: Statische IP erfordert eine aktuelle V2-Firmware.",
+      "errInvalidIp": "Ungültige IPv4-Adresse für {field}.",
+      "errV1StaticUnsupported": "Statische IP wird erst ab LUMIWATT_WIFI_V2 unterstützt.",
+      "infoMarkerFoundV2": "WLAN-Block (V2): gefunden (Offset {offset}, SSID: {ssid}, IP: {ipMode}, CRC32: {crc})",
+      "showBtn": "Anzeigen",
+      "hideBtn": "Verbergen",
+      "deployHeading": "Direkt aufspielen / speichern",
+      "deployTabsLabel": "Ziel auswählen",
+      "tabSerial": "USB-Programmer (ESP-01S)",
+      "tabTasmota": "Tasmota (HTTP OTA)",
+      "tabUsb": "USB-Stick / Datei",
+      "serialStep1": "ESP-01S im Flash-Modus (GPIO0 auf GND) in den USB-ESP01-Programmer stecken.",
+      "serialStep2": "Programmer an einen freien USB-Anschluss am PC verbinden.",
+      "serialStep3": "Auf „Verbinden & flashen“ klicken und den passenden seriellen Port wählen.",
+      "serialBaudLabel": "Baudrate",
+      "serialBaudRecommended": "115200 (empfohlen)",
+      "serialBaudFallback": "Kein SYNC bei {baud} Baud — versuche automatisch mit 115200 Baud …",
+      "serialResetModeLabel": "Reset-Modus",
+      "serialResetAuto": "Automatisch (DTR/RTS)",
+      "serialResetManual": "Manuell (GPIO0 → GND)",
+      "serialOffsetLabel": "Flash-Offset & Modus",
+      "serialReboot": "ESP-01S nach dem Flashen automatisch neu starten",
+      "serialFlashBtn": "Mit USB-Programmer verbinden & flashen",
+      "serialAbortBtn": "Abbrechen",
+      "serialFallbackTitle": "Alternative: esptool.py-Befehl kopieren",
+      "serialFileProtocolHint": "Web Serial ist bei direkt geöffneten file://-Dateien gesperrt. Starte lokal: python tools/patcher_server.py (öffnet http://127.0.0.1:8765).",
+      "serialUnsupportedHint": "Web Serial wird von diesem Browser nicht unterstützt. Bitte Chrome, Edge oder Opera nutzen — oder den esptool.py-Befehl unten verwenden.",
+      "serialGzipError": "Für USB-Serial wird eine unkomprimierte .bin-Datei benötigt (keine .bin.gz).",
+      "serialInvalidHeader": "Die Datei beginnt nicht mit dem ESP8266-Image-Header (0xE9).",
+      "serialSyncStart": "Verbinde mit ESP8266-Bootloader …",
+      "serialPortOpened": "Port geöffnet ({info}, {baud} Baud)",
+      "serialSyncAttempt": "SYNC-Versuch {n}/{total} ({mode}) …",
+      "serialDiagZeroBytes": "Diagnose: 0 Bytes empfangen. Prüfe: GPIO0 beim Anstecken/Reset fest auf GND? ESP-01S richtig herum im Programmer? COM-Port nicht von einem anderen Programm blockiert?",
+      "serialDiagRawBytes": "Diagnose: {count} Bytes empfangen (kein Bootloader-SYNC). Vorschau: {hex} ({ascii})",
+      "serialSyncOk": "Bootloader synchronisiert.",
+      "serialChipInfo": "Chip-ID: {chipId}",
+      "serialErasing": "Lösche & bereite Flash vor ({bytes} Bytes) …",
+      "serialWriting": "Schreibe Firmware: {pct} % ({done} / {total} Bytes)",
+      "serialDone": "Erfolgreich geflasht! ESP-01S startet neu.",
+      "serialDoneNoReboot": "Erfolgreich geflasht (Bootloader aktiv).",
+      "serialAborted": "Flashen abgebrochen.",
+      "serialError": "Serial-Fehler: {msg}",
+      "tasmotaModeServer": "Lokaler Server aktiv (localhost): Direkter Upload mit Statusprüfung, Referer und optionalem Web-Passwort.",
+      "tasmotaModeStandalone": "Standalone-Modus (file://): Upload wird über ein Browser-Formular an Tasmota gesendet (Antwort öffnet sich im neuen Tab). Für volle Statusprüfung starte: python tools/patcher_server.py",
+      "tasmotaHostLabel": "Tasmota IP-Adresse oder Hostname",
+      "tasmotaHostHint": "Nur lokales HTTP, z. B. 192.168.178.50 oder tasmota.local",
+      "tasmotaAuthTitle": "Optional: Tasmota Web-Passwort",
+      "tasmotaUserLabel": "Benutzername",
+      "tasmotaPassLabel": "Passwort",
+      "tasmotaCheckBtn": "Verbindung testen",
+      "tasmotaUploadBtn": "Auf Tasmota aufspielen",
+      "tasmotaMinimalTip": "Tipp: Meldet Tasmota zu wenig freien Speicher, spiele zuerst tasmota-minimal.bin.gz auf und danach lumiwatt-<lang>.bin.",
+      "tasmotaFallbackTitle": "Alternative: curl-Befehl kopieren",
+      "tasmotaInvalidHost": "Bitte eine gültige HTTP-IP oder einen Hostnamen eingeben (z. B. 192.168.178.50).",
+      "tasmotaChecking": "Prüfe Verbindung zu Tasmota …",
+      "tasmotaCheckOk": "Verbunden: Tasmota {version} ({hardware})",
+      "tasmotaCheckOkGeneric": "Tasmota erreichbar (HTTP {status}).",
+      "tasmotaAuthRequired": "Anmeldung erforderlich (HTTP 401/403). Bitte Tasmota Web-Passwort eingeben.",
+      "tasmotaUnreachable": "Tasmota ist nicht erreichbar ({detail}).",
+      "tasmotaUploading": "Übertrage Firmware an Tasmota … {pct} %",
+      "tasmotaUploadOk": "Upload erfolgreich! Tasmota startet mit der neuen Firmware neu.",
+      "tasmotaUploadSpace": "Nicht genügend freier Speicher in Tasmota! Bitte zuerst tasmota-minimal.bin.gz aufspielen.",
+      "tasmotaUploadFailed": "Tasmota-Upload fehlgeschlagen: {detail}",
+      "tasmotaStandaloneSent": "Upload-Formular an Tasmota ({url}) im neuen Tab gesendet. Bitte dort das Ergebnis prüfen.",
+      "usbDesc": "Speichere die (gepatchte) Firmware direkt auf einem USB-Speicherstick oder in einem lokalen Ordner.",
+      "outFilenameLabel": "Dateiname",
+      "usbSaveBtn": "Auf USB-Stick / Ordner speichern …",
+      "usbDownloadBtn": "Als Datei herunterladen",
+      "usbNoPickerNote": "Dieser Browser unterstützt keinen direkten Speicher-Dialog (showSaveFilePicker) — bitte „Als Datei herunterladen“ verwenden.",
+      "usbSavedOk": "Erfolgreich gespeichert als {name}.",
+      "usbDownloadedOk": "Download gestartet: {name}.",
+      "usbCanceled": "Speichern abgebrochen.",
+      "copyBtn": "Kopieren",
+      "copiedBtn": "Kopiert!",
+      "infoSize": "Größe: {size} Bytes",
+      "infoTypeEsp": "Typ: ESP8266-Image (0xE9, Modus: {mode})",
+      "infoTypeGz": "Typ: Gzip-Archiv (.bin.gz)",
+      "infoTypeUnknown": "Typ: Unbekanntes Format",
+      "infoMarkerFound": "WLAN-Block: gefunden (Offset {offset}, aktuelle SSID: {ssid}, CRC32: {crc})",
+      "infoMarkerEmpty": "(leer)",
+      "infoMarkerMissing": "WLAN-Block: nicht vorhanden",
+      "infoCrcOk": "OK",
+      "infoCrcBad": "ungültig",
+      "sumSize": "Ausgabe-Größe: {size} Bytes",
+      "sumCrc32": "CRC32: {crc}",
+      "sumSha256": "SHA-256: {sha}",
+      "errNotFound": "LUMIWATT_WIFI_V2-/V1-Block wurde in dieser Datei nicht gefunden.",
+      "errFieldTooLong": "{field} überschreitet {max} UTF-8 Bytes."
+    },
+    "en": {
+      "title": "LumiWatt Firmware Patcher & Deployer",
+      "langLabel": "Language",
+      "desc": "100% local in your browser — your Wi-Fi credentials and firmware never leave your local network.",
+      "fileLabel": "Firmware file (.bin or .bin.gz)",
+      "fileHint": "E.g. lumiwatt-en.bin (with Wi-Fi patch) or tasmota-minimal.bin.gz (unmodified).",
+      "errorIcon": "Error",
+      "errNoFile": "Please select a firmware file first.",
+      "wifiSection": "Wi-Fi pre-configuration (optional)",
+      "embedWifi": "Embed Wi-Fi credentials into firmware",
+      "noMarkerInfo": "No LUMIWATT_WIFI_V2/V1 block found (e.g. tasmota-minimal). The file will be deployed unmodified.",
+      "ssidLabel": "Wi-Fi SSID (max. 32 UTF-8 bytes)",
+      "errSsidRequired": "Please enter a Wi-Fi SSID or uncheck embedding.",
+      "passLabel": "Wi-Fi password (max. 64 UTF-8 bytes)",
+      "nameLabel": "Device name (optional, max. 32 UTF-8 bytes)",
+      "ipModeLabel": "IP configuration",
+      "ipModeDhcp": "DHCP (automatic)",
+      "ipModeStatic": "Static IP address",
+      "staticIpLabel": "IP address",
+      "staticGatewayLabel": "Gateway",
+      "staticSubnetLabel": "Subnet mask",
+      "staticDnsLabel": "DNS server (optional)",
+      "staticDnsHint": "Empty = use gateway",
+      "v1NoStaticIpNote": "Legacy LUMIWATT_WIFI_V1 firmware detected: static IP requires V2 firmware.",
+      "errInvalidIp": "Invalid IPv4 address for {field}.",
+      "errV1StaticUnsupported": "Static IP requires LUMIWATT_WIFI_V2 firmware.",
+      "infoMarkerFoundV2": "Wi-Fi block (V2): found (offset {offset}, SSID: {ssid}, IP: {ipMode}, CRC32: {crc})",
+      "showBtn": "Show",
+      "hideBtn": "Hide",
+      "deployHeading": "Deploy / save directly",
+      "deployTabsLabel": "Choose target",
+      "tabSerial": "USB Programmer (ESP-01S)",
+      "tabTasmota": "Tasmota (HTTP OTA)",
+      "tabUsb": "USB Drive / File",
+      "serialStep1": "Insert the ESP-01S in flash mode (GPIO0 to GND) into the USB-ESP01 programmer.",
+      "serialStep2": "Plug the programmer into a free USB port on your computer.",
+      "serialStep3": "Click \"Connect & flash\" and select the matching serial port.",
+      "serialBaudLabel": "Baud rate",
+      "serialBaudRecommended": "115200 (recommended)",
+      "serialBaudFallback": "No SYNC at {baud} baud — retrying automatically at 115200 baud…",
+      "serialResetModeLabel": "Reset mode",
+      "serialResetAuto": "Automatic (DTR/RTS)",
+      "serialResetManual": "Manual (GPIO0 → GND)",
+      "serialOffsetLabel": "Flash offset & mode",
+      "serialReboot": "Automatically reboot ESP-01S after flashing",
+      "serialFlashBtn": "Connect to USB programmer & flash",
+      "serialAbortBtn": "Abort",
+      "serialFallbackTitle": "Alternative: copy esptool.py command",
+      "serialFileProtocolHint": "Web Serial is blocked on file:// URLs. Start locally: python tools/patcher_server.py (opens http://127.0.0.1:8765).",
+      "serialUnsupportedHint": "Web Serial is not supported by this browser. Use Chrome, Edge, or Opera — or run the esptool.py command below.",
+      "serialGzipError": "USB serial flashing requires an uncompressed .bin file (not .bin.gz).",
+      "serialInvalidHeader": "The file does not start with the ESP8266 image header (0xE9).",
+      "serialSyncStart": "Connecting to ESP8266 bootloader…",
+      "serialPortOpened": "Port opened ({info}, {baud} baud)",
+      "serialSyncAttempt": "SYNC attempt {n}/{total} ({mode})…",
+      "serialDiagZeroBytes": "Diagnostics: 0 bytes received. Check: GPIO0 held to GND during power-on/reset? ESP-01S oriented correctly on programmer? COM port free?",
+      "serialDiagRawBytes": "Diagnostics: {count} bytes received (not a bootloader SYNC). Preview: {hex} ({ascii})",
+      "serialSyncOk": "Bootloader synchronized.",
+      "serialChipInfo": "Chip ID: {chipId}",
+      "serialErasing": "Erasing & preparing flash ({bytes} bytes)…",
+      "serialWriting": "Writing firmware: {pct}% ({done} / {total} bytes)",
+      "serialDone": "Flashed successfully! ESP-01S is rebooting.",
+      "serialDoneNoReboot": "Flashed successfully (staying in bootloader).",
+      "serialAborted": "Flashing aborted.",
+      "serialError": "Serial error: {msg}",
+      "tasmotaModeServer": "Local server active (localhost): direct upload with status feedback, Referer, and optional Web password.",
+      "tasmotaModeStandalone": "Standalone mode (file://): upload posts via a browser form (result opens in a new tab). For full status feedback run: python tools/patcher_server.py",
+      "tasmotaHostLabel": "Tasmota IP address or hostname",
+      "tasmotaHostHint": "Local HTTP only, e.g. 192.168.1.50 or tasmota.local",
+      "tasmotaAuthTitle": "Optional: Tasmota Web password",
+      "tasmotaUserLabel": "Username",
+      "tasmotaPassLabel": "Password",
+      "tasmotaCheckBtn": "Test connection",
+      "tasmotaUploadBtn": "Upload to Tasmota",
+      "tasmotaMinimalTip": "Tip: If Tasmota reports insufficient free space, upload tasmota-minimal.bin.gz first and then lumiwatt-<lang>.bin.",
+      "tasmotaFallbackTitle": "Alternative: copy curl command",
+      "tasmotaInvalidHost": "Please enter a valid HTTP IP or hostname (e.g. 192.168.1.50).",
+      "tasmotaChecking": "Checking connection to Tasmota…",
+      "tasmotaCheckOk": "Connected: Tasmota {version} ({hardware})",
+      "tasmotaCheckOkGeneric": "Tasmota reachable (HTTP {status}).",
+      "tasmotaAuthRequired": "Authentication required (HTTP 401/403). Please enter the Tasmota Web password.",
+      "tasmotaUnreachable": "Tasmota is unreachable ({detail}).",
+      "tasmotaUploading": "Uploading firmware to Tasmota… {pct}%",
+      "tasmotaUploadOk": "Upload successful! Tasmota is rebooting with the new firmware.",
+      "tasmotaUploadSpace": "Not enough free space on Tasmota! Please upload tasmota-minimal.bin.gz first.",
+      "tasmotaUploadFailed": "Tasmota upload failed: {detail}",
+      "tasmotaStandaloneSent": "Upload form submitted to Tasmota ({url}) in a new tab. Please check the result there.",
+      "usbDesc": "Save the (patched) firmware directly to a USB flash drive or a local folder.",
+      "outFilenameLabel": "File name",
+      "usbSaveBtn": "Save to USB drive / folder…",
+      "usbDownloadBtn": "Download file",
+      "usbNoPickerNote": "This browser does not support the save picker (showSaveFilePicker) — please use \"Download file\".",
+      "usbSavedOk": "Saved successfully as {name}.",
+      "usbDownloadedOk": "Download started: {name}.",
+      "usbCanceled": "Save canceled.",
+      "copyBtn": "Copy",
+      "copiedBtn": "Copied!",
+      "infoSize": "Size: {size} bytes",
+      "infoTypeEsp": "Type: ESP8266 image (0xE9, mode: {mode})",
+      "infoTypeGz": "Type: Gzip archive (.bin.gz)",
+      "infoTypeUnknown": "Type: Unknown format",
+      "infoMarkerFound": "Wi-Fi block: found (offset {offset}, current SSID: {ssid}, CRC32: {crc})",
+      "infoMarkerEmpty": "(empty)",
+      "infoMarkerMissing": "Wi-Fi block: not present",
+      "infoCrcOk": "OK",
+      "infoCrcBad": "invalid",
+      "sumSize": "Output size: {size} bytes",
+      "sumCrc32": "CRC32: {crc}",
+      "sumSha256": "SHA-256: {sha}",
+      "errNotFound": "LUMIWATT_WIFI_V2/V1 block was not found in this file.",
+      "errFieldTooLong": "{field} exceeds {max} UTF-8 bytes."
+    },
+    "fr": {
+      "title": "LumiWatt Firmware Patcher & Deployer",
+      "langLabel": "Langue",
+      "desc": "100 % local dans le navigateur — vos identifiants Wi-Fi et le firmware ne quittent jamais votre réseau local.",
+      "fileLabel": "Fichier firmware (.bin ou .bin.gz)",
+      "fileHint": "Ex. lumiwatt-fr.bin (avec patch Wi-Fi) ou tasmota-minimal.bin.gz (sans modification).",
+      "errorIcon": "Erreur",
+      "errNoFile": "Veuillez d'abord sélectionner un fichier firmware.",
+      "wifiSection": "Préconfiguration Wi-Fi (optionnel)",
+      "embedWifi": "Intégrer les identifiants Wi-Fi dans le firmware",
+      "noMarkerInfo": "Aucun bloc LUMIWATT_WIFI_V2/V1 détecté (ex. tasmota-minimal). Le fichier sera transféré tel quel.",
+      "ssidLabel": "SSID Wi-Fi (max. 32 octets UTF-8)",
+      "errSsidRequired": "Veuillez saisir un SSID Wi-Fi ou désactiver l'intégration.",
+      "passLabel": "Mot de passe Wi-Fi (max. 64 octets UTF-8)",
+      "nameLabel": "Nom de l'appareil (optionnel, max. 32 octets UTF-8)",
+      "ipModeLabel": "Configuration IP",
+      "ipModeDhcp": "DHCP (automatique)",
+      "ipModeStatic": "Adresse IP statique",
+      "staticIpLabel": "Adresse IP",
+      "staticGatewayLabel": "Passerelle",
+      "staticSubnetLabel": "Masque de sous-réseau",
+      "staticDnsLabel": "Serveur DNS (optionnel)",
+      "staticDnsHint": "Vide = utiliser la passerelle",
+      "v1NoStaticIpNote": "Ancien firmware LUMIWATT_WIFI_V1 détecté : l'IP statique nécessite un firmware V2.",
+      "errInvalidIp": "Adresse IPv4 invalide pour {field}.",
+      "errV1StaticUnsupported": "L'IP statique nécessite un firmware LUMIWATT_WIFI_V2.",
+      "infoMarkerFoundV2": "Bloc Wi-Fi (V2) : trouvé (offset {offset}, SSID : {ssid}, IP : {ipMode}, CRC32 : {crc})",
+      "showBtn": "Afficher",
+      "hideBtn": "Masquer",
+      "deployHeading": "Déployer / enregistrer directement",
+      "deployTabsLabel": "Choisir la cible",
+      "tabSerial": "Programmateur USB (ESP-01S)",
+      "tabTasmota": "Tasmota (HTTP OTA)",
+      "tabUsb": "Clé USB / Fichier",
+      "serialStep1": "Insérez l'ESP-01S en mode flash (GPIO0 à GND) dans le programmateur USB-ESP01.",
+      "serialStep2": "Branchez le programmateur sur un port USB libre de l'ordinateur.",
+      "serialStep3": "Cliquez sur « Connecter et flasher » puis choisissez le port série.",
+      "serialBaudLabel": "Débit (bauds)",
+      "serialBaudRecommended": "115200 (recommandé)",
+      "serialBaudFallback": "Pas de SYNC à {baud} bauds — nouvelle tentative automatique à 115200 bauds…",
+      "serialResetModeLabel": "Mode de reset",
+      "serialResetAuto": "Automatique (DTR/RTS)",
+      "serialResetManual": "Manuel (GPIO0 → GND)",
+      "serialOffsetLabel": "Offset & mode flash",
+      "serialReboot": "Redémarrer automatiquement l'ESP-01S après le flash",
+      "serialFlashBtn": "Connecter au programmateur USB et flasher",
+      "serialAbortBtn": "Annuler",
+      "serialFallbackTitle": "Alternative : copier la commande esptool.py",
+      "serialFileProtocolHint": "Web Serial est bloqué sur file://. Lancez localement : python tools/patcher_server.py (ouvre http://127.0.0.1:8765).",
+      "serialUnsupportedHint": "Web Serial n'est pas pris en charge par ce navigateur. Utilisez Chrome, Edge ou Opera — ou la commande esptool.py ci-dessous.",
+      "serialGzipError": "Le flash série USB nécessite un fichier .bin non compressé (pas .bin.gz).",
+      "serialInvalidHeader": "Le fichier ne commence pas par l'en-tête ESP8266 (0xE9).",
+      "serialSyncStart": "Connexion au bootloader ESP8266…",
+      "serialPortOpened": "Port ouvert ({info}, {baud} bauds)",
+      "serialSyncAttempt": "Tentative SYNC {n}/{total} ({mode})…",
+      "serialDiagZeroBytes": "Diagnostic : 0 octet reçu. Vérifiez : GPIO0 relié à GND à la mise sous tension/reset ? Orientation de l'ESP-01S ? Port COM libre ?",
+      "serialDiagRawBytes": "Diagnostic : {count} octets reçus (pas de SYNC bootloader). Aperçu : {hex} ({ascii})",
+      "serialSyncOk": "Bootloader synchronisé.",
+      "serialChipInfo": "ID puce : {chipId}",
+      "serialErasing": "Effacement et préparation de la flash ({bytes} octets)…",
+      "serialWriting": "Écriture du firmware : {pct} % ({done} / {total} octets)",
+      "serialDone": "Flash réussi ! L'ESP-01S redémarre.",
+      "serialDoneNoReboot": "Flash réussi (bootloader actif).",
+      "serialAborted": "Flash annulé.",
+      "serialError": "Erreur série : {msg}",
+      "tasmotaModeServer": "Serveur local actif (localhost) : envoi direct avec retour d'état, Referer et mot de passe Web optionnel.",
+      "tasmotaModeStandalone": "Mode autonome (file://) : envoi via un formulaire navigateur (résultat dans un nouvel onglet). Pour le retour complet : python tools/patcher_server.py",
+      "tasmotaHostLabel": "Adresse IP ou nom d'hôte Tasmota",
+      "tasmotaHostHint": "HTTP local uniquement, ex. 192.168.1.50 ou tasmota.local",
+      "tasmotaAuthTitle": "Optionnel : mot de passe Web Tasmota",
+      "tasmotaUserLabel": "Nom d'utilisateur",
+      "tasmotaPassLabel": "Mot de passe",
+      "tasmotaCheckBtn": "Tester la connexion",
+      "tasmotaUploadBtn": "Envoyer vers Tasmota",
+      "tasmotaMinimalTip": "Astuce : si Tasmota manque d'espace libre, envoyez d'abord tasmota-minimal.bin.gz puis lumiwatt-<lang>.bin.",
+      "tasmotaFallbackTitle": "Alternative : copier la commande curl",
+      "tasmotaInvalidHost": "Veuillez saisir une IP HTTP ou un nom d'hôte valide (ex. 192.168.1.50).",
+      "tasmotaChecking": "Vérification de la connexion à Tasmota…",
+      "tasmotaCheckOk": "Connecté : Tasmota {version} ({hardware})",
+      "tasmotaCheckOkGeneric": "Tasmota joignable (HTTP {status}).",
+      "tasmotaAuthRequired": "Authentification requise (HTTP 401/403). Veuillez saisir le mot de passe Web Tasmota.",
+      "tasmotaUnreachable": "Tasmota est injoignable ({detail}).",
+      "tasmotaUploading": "Envoi du firmware vers Tasmota… {pct} %",
+      "tasmotaUploadOk": "Envoi réussi ! Tasmota redémarre avec le nouveau firmware.",
+      "tasmotaUploadSpace": "Espace libre insuffisant dans Tasmota ! Envoyez d'abord tasmota-minimal.bin.gz.",
+      "tasmotaUploadFailed": "Échec de l'envoi Tasmota : {detail}",
+      "tasmotaStandaloneSent": "Formulaire envoyé vers Tasmota ({url}) dans un nouvel onglet. Vérifiez le résultat.",
+      "usbDesc": "Enregistrez le firmware (patché) directement sur une clé USB ou dans un dossier local.",
+      "outFilenameLabel": "Nom du fichier",
+      "usbSaveBtn": "Enregistrer sur clé USB / dossier…",
+      "usbDownloadBtn": "Télécharger le fichier",
+      "usbNoPickerNote": "Ce navigateur ne prend pas en charge showSaveFilePicker — utilisez « Télécharger le fichier ».",
+      "usbSavedOk": "Enregistré avec succès sous {name}.",
+      "usbDownloadedOk": "Téléchargement démarré : {name}.",
+      "usbCanceled": "Enregistrement annulé.",
+      "copyBtn": "Copier",
+      "copiedBtn": "Copié !",
+      "infoSize": "Taille : {size} octets",
+      "infoTypeEsp": "Type : image ESP8266 (0xE9, mode : {mode})",
+      "infoTypeGz": "Type : archive gzip (.bin.gz)",
+      "infoTypeUnknown": "Type : format inconnu",
+      "infoMarkerFound": "Bloc Wi-Fi : trouvé (offset {offset}, SSID actuel : {ssid}, CRC32 : {crc})",
+      "infoMarkerEmpty": "(vide)",
+      "infoMarkerMissing": "Bloc Wi-Fi : absent",
+      "infoCrcOk": "OK",
+      "infoCrcBad": "invalide",
+      "sumSize": "Taille finale : {size} octets",
+      "sumCrc32": "CRC32 : {crc}",
+      "sumSha256": "SHA-256 : {sha}",
+      "errNotFound": "Bloc LUMIWATT_WIFI_V2/V1 introuvable dans ce fichier.",
+      "errFieldTooLong": "{field} dépasse {max} octets UTF-8."
+    },
+    "es": {
+      "title": "LumiWatt Firmware Patcher & Deployer",
+      "langLabel": "Idioma",
+      "desc": "100 % local en tu navegador — tus credenciales Wi-Fi y el firmware nunca salen de tu red local.",
+      "fileLabel": "Archivo de firmware (.bin o .bin.gz)",
+      "fileHint": "P. ej. lumiwatt-es.bin (con parche Wi-Fi) o tasmota-minimal.bin.gz (sin cambios).",
+      "errorIcon": "Error",
+      "errNoFile": "Selecciona primero un archivo de firmware.",
+      "wifiSection": "Preconfiguración Wi-Fi (opcional)",
+      "embedWifi": "Incrustar credenciales Wi-Fi en el firmware",
+      "noMarkerInfo": "No se encontró el bloque LUMIWATT_WIFI_V2/V1 (p. ej. tasmota-minimal). El archivo se enviará sin modificar.",
+      "ssidLabel": "SSID Wi-Fi (máx. 32 bytes UTF-8)",
+      "errSsidRequired": "Introduce un SSID Wi-Fi o desactiva la incrustación.",
+      "passLabel": "Contraseña Wi-Fi (máx. 64 bytes UTF-8)",
+      "nameLabel": "Nombre del dispositivo (opcional, máx. 32 bytes UTF-8)",
+      "ipModeLabel": "Configuración IP",
+      "ipModeDhcp": "DHCP (automático)",
+      "ipModeStatic": "Dirección IP estática",
+      "staticIpLabel": "Dirección IP",
+      "staticGatewayLabel": "Puerta de enlace",
+      "staticSubnetLabel": "Máscara de subred",
+      "staticDnsLabel": "Servidor DNS (opcional)",
+      "staticDnsHint": "Vacío = usar puerta de enlace",
+      "v1NoStaticIpNote": "Firmware antiguo LUMIWATT_WIFI_V1 detectado: la IP estática requiere firmware V2.",
+      "errInvalidIp": "Dirección IPv4 no válida para {field}.",
+      "errV1StaticUnsupported": "La IP estática requiere firmware LUMIWATT_WIFI_V2.",
+      "infoMarkerFoundV2": "Bloque Wi-Fi (V2): encontrado (offset {offset}, SSID: {ssid}, IP: {ipMode}, CRC32: {crc})",
+      "showBtn": "Mostrar",
+      "hideBtn": "Ocultar",
+      "deployHeading": "Desplegar / guardar directamente",
+      "deployTabsLabel": "Elegir destino",
+      "tabSerial": "Programador USB (ESP-01S)",
+      "tabTasmota": "Tasmota (HTTP OTA)",
+      "tabUsb": "Memoria USB / Archivo",
+      "serialStep1": "Coloca el ESP-01S en modo flash (GPIO0 a GND) en el programador USB-ESP01.",
+      "serialStep2": "Conecta el programador a un puerto USB libre del ordenador.",
+      "serialStep3": "Pulsa «Conectar y flashear» y elige el puerto serie.",
+      "serialBaudLabel": "Velocidad (baudios)",
+      "serialBaudRecommended": "115200 (recomendado)",
+      "serialBaudFallback": "Sin SYNC a {baud} baudios — reintentando automáticamente a 115200 baudios…",
+      "serialResetModeLabel": "Modo de reset",
+      "serialResetAuto": "Automático (DTR/RTS)",
+      "serialResetManual": "Manual (GPIO0 → GND)",
+      "serialOffsetLabel": "Offset y modo flash",
+      "serialReboot": "Reiniciar ESP-01S automáticamente tras flashear",
+      "serialFlashBtn": "Conectar al programador USB y flashear",
+      "serialAbortBtn": "Cancelar",
+      "serialFallbackTitle": "Alternativa: copiar comando esptool.py",
+      "serialFileProtocolHint": "Web Serial está bloqueado en file://. Inicia localmente: python tools/patcher_server.py (abre http://127.0.0.1:8765).",
+      "serialUnsupportedHint": "Este navegador no admite Web Serial. Usa Chrome, Edge u Opera — o el comando esptool.py de abajo.",
+      "serialGzipError": "El flasheo por USB serie requiere un archivo .bin sin comprimir (no .bin.gz).",
+      "serialInvalidHeader": "El archivo no empieza con la cabecera ESP8266 (0xE9).",
+      "serialSyncStart": "Conectando con el bootloader ESP8266…",
+      "serialPortOpened": "Puerto abierto ({info}, {baud} baudios)",
+      "serialSyncAttempt": "Intento SYNC {n}/{total} ({mode})…",
+      "serialDiagZeroBytes": "Diagnóstico: 0 bytes recibidos. Comprueba: ¿GPIO0 conectado a GND al encender/resetear? ¿Orientación del ESP-01S? ¿Puerto COM libre?",
+      "serialDiagRawBytes": "Diagnóstico: {count} bytes recibidos (no es SYNC del bootloader). Vista previa: {hex} ({ascii})",
+      "serialSyncOk": "Bootloader sincronizado.",
+      "serialChipInfo": "ID de chip: {chipId}",
+      "serialErasing": "Borrando y preparando flash ({bytes} bytes)…",
+      "serialWriting": "Escribiendo firmware: {pct} % ({done} / {total} bytes)",
+      "serialDone": "¡Flasheo completado! El ESP-01S se reinicia.",
+      "serialDoneNoReboot": "Flasheo completado (bootloader activo).",
+      "serialAborted": "Flasheo cancelado.",
+      "serialError": "Error serie: {msg}",
+      "tasmotaModeServer": "Servidor local activo (localhost): subida directa con estado, Referer y contraseña web opcional.",
+      "tasmotaModeStandalone": "Modo independiente (file://): la subida usa un formulario del navegador (resultado en una pestaña nueva). Para estado completo ejecuta: python tools/patcher_server.py",
+      "tasmotaHostLabel": "Dirección IP o hostname de Tasmota",
+      "tasmotaHostHint": "Solo HTTP local, p. ej. 192.168.1.50 o tasmota.local",
+      "tasmotaAuthTitle": "Opcional: contraseña web de Tasmota",
+      "tasmotaUserLabel": "Usuario",
+      "tasmotaPassLabel": "Contraseña",
+      "tasmotaCheckBtn": "Probar conexión",
+      "tasmotaUploadBtn": "Subir a Tasmota",
+      "tasmotaMinimalTip": "Consejo: si Tasmota informa poco espacio libre, sube primero tasmota-minimal.bin.gz y después lumiwatt-<lang>.bin.",
+      "tasmotaFallbackTitle": "Alternativa: copiar comando curl",
+      "tasmotaInvalidHost": "Introduce una IP HTTP o hostname válido (p. ej. 192.168.1.50).",
+      "tasmotaChecking": "Comprobando conexión con Tasmota…",
+      "tasmotaCheckOk": "Conectado: Tasmota {version} ({hardware})",
+      "tasmotaCheckOkGeneric": "Tasmota accesible (HTTP {status}).",
+      "tasmotaAuthRequired": "Se requiere autenticación (HTTP 401/403). Introduce la contraseña web de Tasmota.",
+      "tasmotaUnreachable": "Tasmota no responde ({detail}).",
+      "tasmotaUploading": "Subiendo firmware a Tasmota… {pct} %",
+      "tasmotaUploadOk": "¡Subida correcta! Tasmota se está reiniciando con el nuevo firmware.",
+      "tasmotaUploadSpace": "¡No hay espacio suficiente en Tasmota! Sube primero tasmota-minimal.bin.gz.",
+      "tasmotaUploadFailed": "Error al subir a Tasmota: {detail}",
+      "tasmotaStandaloneSent": "Formulario enviado a Tasmota ({url}) en una pestaña nueva. Revisa allí el resultado.",
+      "usbDesc": "Guarda el firmware (parcheado) directamente en una memoria USB o en una carpeta local.",
+      "outFilenameLabel": "Nombre de archivo",
+      "usbSaveBtn": "Guardar en memoria USB / carpeta…",
+      "usbDownloadBtn": "Descargar archivo",
+      "usbNoPickerNote": "Este navegador no admite showSaveFilePicker — usa «Descargar archivo».",
+      "usbSavedOk": "Guardado correctamente como {name}.",
+      "usbDownloadedOk": "Descarga iniciada: {name}.",
+      "usbCanceled": "Guardado cancelado.",
+      "copyBtn": "Copiar",
+      "copiedBtn": "¡Copiado!",
+      "infoSize": "Tamaño: {size} bytes",
+      "infoTypeEsp": "Tipo: imagen ESP8266 (0xE9, modo: {mode})",
+      "infoTypeGz": "Tipo: archivo gzip (.bin.gz)",
+      "infoTypeUnknown": "Tipo: formato desconocido",
+      "infoMarkerFound": "Bloque Wi-Fi: encontrado (offset {offset}, SSID actual: {ssid}, CRC32: {crc})",
+      "infoMarkerEmpty": "(vacío)",
+      "infoMarkerMissing": "Bloque Wi-Fi: no presente",
+      "infoCrcOk": "OK",
+      "infoCrcBad": "inválido",
+      "sumSize": "Tamaño final: {size} bytes",
+      "sumCrc32": "CRC32: {crc}",
+      "sumSha256": "SHA-256: {sha}",
+      "errNotFound": "No se encontró el bloque LUMIWATT_WIFI_V2/V1 en este archivo.",
+      "errFieldTooLong": "{field} supera {max} bytes UTF-8."
+    },
+    "it": {
+      "title": "LumiWatt Firmware Patcher & Deployer",
+      "langLabel": "Lingua",
+      "desc": "100% locale nel browser — credenziali Wi-Fi e firmware non lasciano mai la tua rete locale.",
+      "fileLabel": "File firmware (.bin o .bin.gz)",
+      "fileHint": "Es. lumiwatt-it.bin (con patch Wi-Fi) o tasmota-minimal.bin.gz (senza modifiche).",
+      "errorIcon": "Errore",
+      "errNoFile": "Seleziona prima un file firmware.",
+      "wifiSection": "Preconfigurazione Wi-Fi (opzionale)",
+      "embedWifi": "Integra credenziali Wi-Fi nel firmware",
+      "noMarkerInfo": "Blocco LUMIWATT_WIFI_V2/V1 non trovato (es. tasmota-minimal). Il file verrà inviato invariato.",
+      "ssidLabel": "SSID Wi-Fi (max. 32 byte UTF-8)",
+      "errSsidRequired": "Inserisci un SSID Wi-Fi oppure disattiva l'integrazione.",
+      "passLabel": "Password Wi-Fi (max. 64 byte UTF-8)",
+      "nameLabel": "Nome dispositivo (opzionale, max. 32 byte UTF-8)",
+      "ipModeLabel": "Configurazione IP",
+      "ipModeDhcp": "DHCP (automatico)",
+      "ipModeStatic": "Indirizzo IP statico",
+      "staticIpLabel": "Indirizzo IP",
+      "staticGatewayLabel": "Gateway",
+      "staticSubnetLabel": "Subnet mask",
+      "staticDnsLabel": "Server DNS (opzionale)",
+      "staticDnsHint": "Vuoto = usa gateway",
+      "v1NoStaticIpNote": "Firmware precedente LUMIWATT_WIFI_V1 rilevato: l'IP statico richiede firmware V2.",
+      "errInvalidIp": "Indirizzo IPv4 non valido per {field}.",
+      "errV1StaticUnsupported": "L'IP statico richiede firmware LUMIWATT_WIFI_V2.",
+      "infoMarkerFoundV2": "Blocco Wi-Fi (V2): trovato (offset {offset}, SSID: {ssid}, IP: {ipMode}, CRC32: {crc})",
+      "showBtn": "Mostra",
+      "hideBtn": "Nascondi",
+      "deployHeading": "Distribuisci / salva direttamente",
+      "deployTabsLabel": "Scegli destinazione",
+      "tabSerial": "Programmatore USB (ESP-01S)",
+      "tabTasmota": "Tasmota (HTTP OTA)",
+      "tabUsb": "Chiavetta USB / File",
+      "serialStep1": "Inserisci l'ESP-01S in modalità flash (GPIO0 a GND) nel programmatore USB-ESP01.",
+      "serialStep2": "Collega il programmatore a una porta USB libera del computer.",
+      "serialStep3": "Premi «Connetti e flasha» e seleziona la porta seriale.",
+      "serialBaudLabel": "Baud rate",
+      "serialBaudRecommended": "115200 (consigliato)",
+      "serialBaudFallback": "Nessun SYNC a {baud} baud — nuovo tentativo automatico a 115200 baud…",
+      "serialResetModeLabel": "Modalità reset",
+      "serialResetAuto": "Automatica (DTR/RTS)",
+      "serialResetManual": "Manuale (GPIO0 → GND)",
+      "serialOffsetLabel": "Offset e modalità flash",
+      "serialReboot": "Riavvia automaticamente l'ESP-01S dopo il flash",
+      "serialFlashBtn": "Connetti al programmatore USB e flasha",
+      "serialAbortBtn": "Annulla",
+      "serialFallbackTitle": "Alternativa: copia comando esptool.py",
+      "serialFileProtocolHint": "Web Serial è bloccato su file://. Avvia localmente: python tools/patcher_server.py (apre http://127.0.0.1:8765).",
+      "serialUnsupportedHint": "Web Serial non è supportato da questo browser. Usa Chrome, Edge o Opera — oppure il comando esptool.py qui sotto.",
+      "serialGzipError": "Il flash seriale USB richiede un file .bin non compresso (non .bin.gz).",
+      "serialInvalidHeader": "Il file non inizia con l'header ESP8266 (0xE9).",
+      "serialSyncStart": "Connessione al bootloader ESP8266…",
+      "serialPortOpened": "Porta aperta ({info}, {baud} baud)",
+      "serialSyncAttempt": "Tentativo SYNC {n}/{total} ({mode})…",
+      "serialDiagZeroBytes": "Diagnostica: 0 byte ricevuti. Verifica: GPIO0 a GND all'accensione/reset? Orientamento ESP-01S? Porta COM libera?",
+      "serialDiagRawBytes": "Diagnostica: {count} byte ricevuti (non è SYNC del bootloader). Anteprima: {hex} ({ascii})",
+      "serialSyncOk": "Bootloader sincronizzato.",
+      "serialChipInfo": "ID chip: {chipId}",
+      "serialErasing": "Cancellazione e preparazione flash ({bytes} byte)…",
+      "serialWriting": "Scrittura firmware: {pct}% ({done} / {total} byte)",
+      "serialDone": "Flash completato! L'ESP-01S si sta riavviando.",
+      "serialDoneNoReboot": "Flash completato (bootloader attivo).",
+      "serialAborted": "Flash annullato.",
+      "serialError": "Errore seriale: {msg}",
+      "tasmotaModeServer": "Server locale attivo (localhost): upload diretto con stato, Referer e password Web opzionale.",
+      "tasmotaModeStandalone": "Modalità autonoma (file://): l'upload usa un modulo browser (risultato in una nuova scheda). Per lo stato completo avvia: python tools/patcher_server.py",
+      "tasmotaHostLabel": "Indirizzo IP o hostname Tasmota",
+      "tasmotaHostHint": "Solo HTTP locale, es. 192.168.1.50 o tasmota.local",
+      "tasmotaAuthTitle": "Opzionale: password Web Tasmota",
+      "tasmotaUserLabel": "Nome utente",
+      "tasmotaPassLabel": "Password",
+      "tasmotaCheckBtn": "Verifica connessione",
+      "tasmotaUploadBtn": "Carica su Tasmota",
+      "tasmotaMinimalTip": "Suggerimento: se Tasmota segnala spazio insufficiente, carica prima tasmota-minimal.bin.gz e poi lumiwatt-<lang>.bin.",
+      "tasmotaFallbackTitle": "Alternativa: copia comando curl",
+      "tasmotaInvalidHost": "Inserisci un IP HTTP o hostname valido (es. 192.168.1.50).",
+      "tasmotaChecking": "Verifica connessione a Tasmota…",
+      "tasmotaCheckOk": "Connesso: Tasmota {version} ({hardware})",
+      "tasmotaCheckOkGeneric": "Tasmota raggiungibile (HTTP {status}).",
+      "tasmotaAuthRequired": "Autenticazione richiesta (HTTP 401/403). Inserisci la password Web Tasmota.",
+      "tasmotaUnreachable": "Tasmota non raggiungibile ({detail}).",
+      "tasmotaUploading": "Caricamento firmware su Tasmota… {pct}%",
+      "tasmotaUploadOk": "Upload riuscito! Tasmota si sta riavviando con il nuovo firmware.",
+      "tasmotaUploadSpace": "Spazio libero insufficiente su Tasmota! Carica prima tasmota-minimal.bin.gz.",
+      "tasmotaUploadFailed": "Upload Tasmota fallito: {detail}",
+      "tasmotaStandaloneSent": "Modulo inviato a Tasmota ({url}) in una nuova scheda. Verifica lì il risultato.",
+      "usbDesc": "Salva il firmware (con patch) direttamente su una chiavetta USB o in una cartella locale.",
+      "outFilenameLabel": "Nome file",
+      "usbSaveBtn": "Salva su chiavetta USB / cartella…",
+      "usbDownloadBtn": "Scarica file",
+      "usbNoPickerNote": "Questo browser non supporta showSaveFilePicker — usa «Scarica file».",
+      "usbSavedOk": "Salvato correttamente come {name}.",
+      "usbDownloadedOk": "Download avviato: {name}.",
+      "usbCanceled": "Salvataggio annullato.",
+      "copyBtn": "Copia",
+      "copiedBtn": "Copiato!",
+      "infoSize": "Dimensione: {size} byte",
+      "infoTypeEsp": "Tipo: immagine ESP8266 (0xE9, modalità: {mode})",
+      "infoTypeGz": "Tipo: archivio gzip (.bin.gz)",
+      "infoTypeUnknown": "Tipo: formato sconosciuto",
+      "infoMarkerFound": "Blocco Wi-Fi: trovato (offset {offset}, SSID attuale: {ssid}, CRC32: {crc})",
+      "infoMarkerEmpty": "(vuoto)",
+      "infoMarkerMissing": "Blocco Wi-Fi: assente",
+      "infoCrcOk": "OK",
+      "infoCrcBad": "non valido",
+      "sumSize": "Dimensione finale: {size} byte",
+      "sumCrc32": "CRC32: {crc}",
+      "sumSha256": "SHA-256: {sha}",
+      "errNotFound": "Blocco LUMIWATT_WIFI_V2/V1 non trovato in questo file.",
+      "errFieldTooLong": "{field} supera {max} byte UTF-8."
+    }
+  }
+  </script>
+
   <script>
-    const MAGIC = new TextEncoder().encode("LUMIWATT_WIFI_V1");
-    const BLOCK_SIZE = 151;
-    const I18N = {
-      de: { desc: "100 % lokal im Browser — deine WLAN-Daten verlassen niemals diesen Rechner.", file: "Firmware-Datei (lumiwatt-<lang>.bin)", ssid: "WLAN-SSID (max. 32 Bytes)", pass: "WLAN-Passwort (max. 64 Bytes)", name: "Gerätename (optional)", submit: "WLAN einbetten & herunterladen", notFound: "LUMIWATT_WIFI_V1-Block wurde nicht gefunden.", ok: "Erfolgreich gepatcht und heruntergeladen." },
-      en: { desc: "100% local in your browser — your Wi-Fi credentials never leave this computer.", file: "Firmware file (lumiwatt-<lang>.bin)", ssid: "Wi-Fi SSID (max. 32 bytes)", pass: "Wi-Fi password (max. 64 bytes)", name: "Device name (optional)", submit: "Patch Wi-Fi & download", notFound: "LUMIWATT_WIFI_V1 block not found.", ok: "Patched and downloaded successfully." },
-      fr: { desc: "100 % local dans le navigateur — vos identifiants Wi-Fi ne quittent jamais cet ordinateur.", file: "Fichier firmware (lumiwatt-<lang>.bin)", ssid: "SSID Wi-Fi (max. 32 octets)", pass: "Mot de passe Wi-Fi (max. 64 octets)", name: "Nom de l'appareil (optionnel)", submit: "Intégrer le Wi-Fi et télécharger", notFound: "Bloc LUMIWATT_WIFI_V1 introuvable.", ok: "Firmware patché et téléchargé." },
-      es: { desc: "100 % local en el navegador — tus credenciales Wi-Fi nunca salen de este equipo.", file: "Archivo firmware (lumiwatt-<lang>.bin)", ssid: "SSID Wi-Fi (máx. 32 bytes)", pass: "Contraseña Wi-Fi (máx. 64 bytes)", name: "Nombre del dispositivo (opcional)", submit: "Parchear Wi-Fi y descargar", notFound: "No se encontró el bloque LUMIWATT_WIFI_V1.", ok: "Parcheado y descargado correctamente." },
-      it: { desc: "100% locale nel browser — le tue credenziali Wi-Fi non lasciano mai questo computer.", file: "File firmware (lumiwatt-<lang>.bin)", ssid: "SSID Wi-Fi (max. 32 byte)", pass: "Password Wi-Fi (max. 64 byte)", name: "Nome dispositivo (opzionale)", submit: "Integra Wi-Fi e scarica", notFound: "Blocco LUMIWATT_WIFI_V1 non trovato.", ok: "Patch applicata e file scaricato." }
-    };
-    const langSel = document.getElementById("lang");
-    function applyLang() {
-      const s = I18N[langSel.value] || I18N.en;
-      document.documentElement.lang = langSel.value;
-      document.getElementById("t-desc").textContent = s.desc;
-      document.getElementById("t-file").textContent = s.file;
-      document.getElementById("t-ssid").textContent = s.ssid;
-      document.getElementById("t-pass").textContent = s.pass;
-      document.getElementById("t-name").textContent = s.name;
-      document.getElementById("t-submit").textContent = s.submit;
-    }
-    langSel.addEventListener("change", applyLang);
-    applyLang();
+    (() => {
+      "use strict";
 
-    function crc32(bytes) {
-      let c = 0xFFFFFFFF;
-      for (let i = 0; i < bytes.length; i++) {
-        c ^= bytes[i];
-        for (let b = 0; b < 8; b++) c = (c & 1) ? ((c >>> 1) ^ 0xEDB88320) : (c >>> 1);
+      const MAGIC_V2 = new TextEncoder().encode("LUMIWATT_WIFI_V2");
+      const BLOCK_SIZE_V2 = 168;
+      const MAGIC_V1 = new TextEncoder().encode("LUMIWATT_WIFI_V1");
+      const BLOCK_SIZE_V1 = 151;
+      const I18N = JSON.parse(document.getElementById("i18n-data").textContent);
+
+      // State
+      const state = {
+        rawBytes: null,
+        rawFileName: "",
+        markerOffset: -1,
+        markerVersion: 0,
+        serverMode: false,
+        csrfToken: "",
+        serialAbort: null,
+        serialBusy: false,
+      };
+
+      // DOM helpers
+      const $ = (id) => document.getElementById(id);
+      const langSel = $("lang");
+
+      function t(key, params) {
+        const dict = I18N[langSel.value] || I18N.en;
+        let str = dict[key] ?? I18N.en[key] ?? key;
+        if (params) {
+          for (const [k, v] of Object.entries(params)) {
+            str = str.replaceAll(`{${k}}`, String(v));
+          }
+        }
+        return str;
       }
-      return (c ^ 0xFFFFFFFF) >>> 0;
-    }
 
-    function findMagic(data) {
-      outer: for (let i = 0; i <= data.length - BLOCK_SIZE; i++) {
-        for (let j = 0; j < MAGIC.length; j++) if (data[i + j] !== MAGIC[j]) continue outer;
-        return i;
+      function fmtNum(n) {
+        try {
+          return new Intl.NumberFormat(langSel.value).format(n);
+        } catch {
+          return String(n);
+        }
       }
-      return -1;
-    }
 
-    function updateEspChecksum(data) {
-      const base = (data.length > 0x1010 && data[0x1000] === 0xE9) ? 0x1000 : 0x0000;
-      if (data.length < base + 16 || data[base] !== 0xE9) return;
-      const segs = data[base + 1];
-      let pos = base + 8, xor = 0xEF;
-      const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-      for (let s = 0; s < segs; s++) {
-        if (pos + 8 > data.length) return;
-        const len = view.getUint32(pos + 4, true);
-        pos += 8;
-        if (pos + len > data.length) return;
-        for (let k = 0; k < len; k++) xor ^= data[pos + k];
-        pos += len;
+      function setStatus(id, kind, text) {
+        const el = $(id);
+        el.className = "status-msg" + (kind ? ` ${kind}` : "");
+        el.textContent = text;
       }
-      const csumOff = base + (((pos - base) + 16) & ~15) - 1;
-      if (csumOff < data.length) data[csumOff] = xor;
-    }
 
-    function encodeField(str, maxBytes) {
-      const raw = new TextEncoder().encode(str);
-      if (raw.length > maxBytes) throw new Error(`Field exceeds ${maxBytes} UTF-8 bytes`);
-      const out = new Uint8Array(maxBytes + 1);
-      out.set(raw);
-      return out;
-    }
+      // Apply i18n
+      function applyLang() {
+        document.documentElement.lang = langSel.value;
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          el.textContent = t(el.dataset.i18n);
+        });
+        document.querySelectorAll("[data-i18n-aria-label]").forEach((el) => {
+          el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+        });
+        updatePasswordToggleLabel($("toggle-pass"), $("pass"));
+        updatePasswordToggleLabel($("toggle-tasmota-pass"), $("tasmota-pass"));
+        updateCapabilityBanners();
+        updateFallbackCommands();
+        if (state.rawBytes) renderFileInfo();
+      }
 
-    document.getElementById("form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const status = document.getElementById("status");
-      const s = I18N[langSel.value] || I18N.en;
-      const file = document.getElementById("file").files[0];
-      if (!file) return;
-      try {
-        const buf = new Uint8Array(await file.arrayBuffer());
-        const off = findMagic(buf);
-        if (off < 0) throw new Error(s.notFound);
-        const payload = new Uint8Array(BLOCK_SIZE - 4);
-        payload.set(MAGIC, 0);
-        payload.set(encodeField(document.getElementById("ssid").value, 32), 16);
-        payload.set(encodeField(document.getElementById("pass").value, 64), 49);
-        payload.set(encodeField(document.getElementById("name").value, 32), 114);
-        const crc = crc32(payload);
-        buf.set(payload, off);
-        new DataView(buf.buffer, buf.byteOffset, buf.byteLength).setUint32(off + BLOCK_SIZE - 4, crc, true);
-        updateEspChecksum(buf);
+      function updatePasswordToggleLabel(btn, input) {
+        const shown = input.type === "text";
+        btn.setAttribute("aria-pressed", String(shown));
+        btn.textContent = shown ? t("hideBtn") : t("showBtn");
+      }
 
-        const outName = file.name.replace(/\.bin$/i, "") + "-patched.bin";
+      function wirePasswordToggle(btnId, inputId) {
+        const btn = $(btnId);
+        const input = $(inputId);
+        btn.addEventListener("click", () => {
+          input.type = input.type === "password" ? "text" : "password";
+          updatePasswordToggleLabel(btn, input);
+        });
+      }
+      wirePasswordToggle("toggle-pass", "pass");
+      wirePasswordToggle("toggle-tasmota-pass", "tasmota-pass");
+
+      // Consistent ARIA sync with :user-invalid
+      const linkError = (el, shown) => {
+        const errorId = el.dataset.error;
+        if (!errorId) return;
+        const ids = (el.getAttribute("aria-describedby") || "")
+          .split(/\s+/)
+          .filter((id) => id && id !== errorId);
+        if (shown) ids.push(errorId);
+        if (ids.length) el.setAttribute("aria-describedby", ids.join(" "));
+        else el.removeAttribute("aria-describedby");
+      };
+      const flaggedFields = new WeakSet();
+      const syncAria = (el) => {
+        if (!el.matches?.("input, select, textarea")) return;
+        const invalid = el.matches(":user-invalid");
+        if (invalid) {
+          el.setAttribute("aria-invalid", "true");
+          linkError(el, true);
+          flaggedFields.add(el);
+        } else if (flaggedFields.has(el) || el.getAttribute("aria-invalid") !== "true") {
+          el.setAttribute("aria-invalid", "false");
+          linkError(el, false);
+          flaggedFields.delete(el);
+        }
+      };
+      document.querySelectorAll("input, select, textarea").forEach((el) => syncAria(el));
+      document.addEventListener("blur", (e) => syncAria(e.target), true);
+      document.addEventListener("input", (e) => {
+        if (e.target.hasAttribute("aria-invalid")) syncAria(e.target);
+      });
+      document.addEventListener("change", (e) => syncAria(e.target), true);
+      document.addEventListener("invalid", (e) => syncAria(e.target), true);
+
+      // Tabs (roving tabindex + hidden="until-found" + beforematch)
+      const tabButtons = Array.from(document.querySelectorAll('[role="tab"]'));
+      const tabPanels = tabButtons.map((btn) => $(btn.dataset.panel));
+
+      function selectTab(targetBtn, moveFocus = false) {
+        tabButtons.forEach((btn, idx) => {
+          const active = btn === targetBtn;
+          btn.setAttribute("aria-selected", String(active));
+          btn.tabIndex = active ? 0 : -1;
+          const panel = tabPanels[idx];
+          if (active) {
+            panel.hidden = false;
+            panel.tabIndex = 0;
+          } else {
+            panel.hidden = "until-found";
+            panel.removeAttribute("tabindex");
+          }
+        });
+        targetBtn.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (moveFocus) targetBtn.focus();
+      }
+
+      tabButtons.forEach((btn, idx) => {
+        btn.addEventListener("click", () => selectTab(btn));
+        btn.addEventListener("keydown", (e) => {
+          let nextIdx = -1;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabButtons.length;
+          else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+          else if (e.key === "Home") nextIdx = 0;
+          else if (e.key === "End") nextIdx = tabButtons.length - 1;
+          if (nextIdx >= 0) {
+            e.preventDefault();
+            selectTab(tabButtons[nextIdx], true);
+          }
+        });
+        tabPanels[idx].addEventListener("beforematch", () => selectTab(btn));
+      });
+
+      // Binary helpers
+      function crc32(bytes) {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < bytes.length; i++) {
+          c ^= bytes[i];
+          for (let b = 0; b < 8; b++) c = (c & 1) ? ((c >>> 1) ^ 0xEDB88320) : (c >>> 1);
+        }
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+
+      function hex32(val) {
+        return "0x" + (val >>> 0).toString(16).toUpperCase().padStart(8, "0");
+      }
+
+      async function sha256Hex(bytes) {
+        if (!window.crypto || !crypto.subtle) return null;
+        try {
+          const digest = await crypto.subtle.digest("SHA-256", bytes);
+          return Array.from(new Uint8Array(digest))
+            .map((b) => b.toString(16).padStart(2, "0"))
+            .join("");
+        } catch {
+          return null;
+        }
+      }
+
+      function findMagicBytes(data, magic, blockSize) {
+        outer: for (let i = 0; i <= data.length - blockSize; i++) {
+          for (let j = 0; j < magic.length; j++) {
+            if (data[i + j] !== magic[j]) continue outer;
+          }
+          return i;
+        }
+        return -1;
+      }
+
+      function findProvisioningBlock(data) {
+        const off2 = findMagicBytes(data, MAGIC_V2, BLOCK_SIZE_V2);
+        if (off2 >= 0) return { version: 2, offset: off2, blockSize: BLOCK_SIZE_V2 };
+        const off1 = findMagicBytes(data, MAGIC_V1, BLOCK_SIZE_V1);
+        if (off1 >= 0) return { version: 1, offset: off1, blockSize: BLOCK_SIZE_V1 };
+        return null;
+      }
+
+      function parseIpv4(str) {
+        const s = (str || "").trim();
+        const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);
+        if (!m) return null;
+        const out = new Uint8Array(4);
+        for (let i = 0; i < 4; i++) {
+          const n = Number(m[i + 1]);
+          if (!Number.isInteger(n) || n < 0 || n > 255) return null;
+          out[i] = n;
+        }
+        return out;
+      }
+
+      function formatIpv4(data, offset) {
+        return `${data[offset]}.${data[offset + 1]}.${data[offset + 2]}.${data[offset + 3]}`;
+      }
+
+      function isZeroIpv4(bytes) {
+        return bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 0 && bytes[3] === 0;
+      }
+
+      function isBroadcastIpv4(bytes) {
+        return bytes[0] === 255 && bytes[1] === 255 && bytes[2] === 255 && bytes[3] === 255;
+      }
+
+      function readCString(data, start, maxLen) {
+        let end = start;
+        while (end < start + maxLen && data[end] !== 0) end++;
+        return new TextDecoder("utf-8", { fatal: false }).decode(data.subarray(start, end));
+      }
+
+      function updateEspChecksum(data) {
+        const base = (data.length > 0x1010 && data[0x1000] === 0xE9) ? 0x1000 : 0x0000;
+        if (data.length < base + 16 || data[base] !== 0xE9) return;
+        const segs = data[base + 1];
+        let pos = base + 8;
+        let xor = 0xEF;
+        const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+        for (let s = 0; s < segs; s++) {
+          if (pos + 8 > data.length) return;
+          const len = view.getUint32(pos + 4, true);
+          pos += 8;
+          if (pos + len > data.length) return;
+          for (let k = 0; k < len; k++) xor ^= data[pos + k];
+          pos += len;
+        }
+        const csumOff = base + (((pos - base) + 16) & ~15) - 1;
+        if (csumOff < data.length) data[csumOff] = xor;
+      }
+
+      function encodeField(str, maxBytes, fieldLabel) {
+        const raw = new TextEncoder().encode(str);
+        if (raw.length > maxBytes) {
+          throw new Error(t("errFieldTooLong", { field: fieldLabel, max: maxBytes }));
+        }
+        const out = new Uint8Array(maxBytes + 1);
+        out.set(raw);
+        return out;
+      }
+
+      function flashModeLabel(byte) {
+        const modes = { 0: "QIO", 1: "QOUT", 2: "DIO", 3: "DOUT" };
+        return modes[byte] || `0x${byte.toString(16)}`;
+      }
+
+      function suggestOutputName() {
+        const name = state.rawFileName || "lumiwatt.bin";
+        if (!$("embed-wifi").checked) return name;
+        if (/\.bin$/i.test(name)) return name.replace(/\.bin$/i, "-patched.bin");
+        return name + "-patched.bin";
+      }
+
+      function renderFileInfo() {
+        const box = $("file-info");
+        if (!state.rawBytes) {
+          box.hidden = true;
+          return;
+        }
+        const d = state.rawBytes;
+        const lines = [t("infoSize", { size: fmtNum(d.length) })];
+        if (d.length >= 4 && d[0] === 0xE9) {
+          lines.push(t("infoTypeEsp", { mode: flashModeLabel(d[2]) }));
+        } else if (d.length >= 2 && d[0] === 0x1F && d[1] === 0x8B) {
+          lines.push(t("infoTypeGz"));
+        } else {
+          lines.push(t("infoTypeUnknown"));
+        }
+
+        if (state.markerOffset >= 0 && state.markerVersion === 2) {
+          const ssid = readCString(d, state.markerOffset + 16, 32) || t("infoMarkerEmpty");
+          const staticFlag = d[state.markerOffset + 147];
+          const ipMode = staticFlag === 1
+            ? `${formatIpv4(d, state.markerOffset + 148)} / GW ${formatIpv4(d, state.markerOffset + 152)}`
+            : "DHCP";
+          const storedCrc = new DataView(d.buffer, d.byteOffset, d.byteLength)
+            .getUint32(state.markerOffset + BLOCK_SIZE_V2 - 4, true);
+          const calcCrc = crc32(d.subarray(state.markerOffset, state.markerOffset + BLOCK_SIZE_V2 - 4));
+          lines.push(t("infoMarkerFoundV2", {
+            offset: hex32(state.markerOffset),
+            ssid,
+            ipMode,
+            crc: storedCrc === calcCrc ? t("infoCrcOk") : t("infoCrcBad"),
+          }));
+        } else if (state.markerOffset >= 0 && state.markerVersion === 1) {
+          const ssid = readCString(d, state.markerOffset + 16, 32) || t("infoMarkerEmpty");
+          const storedCrc = new DataView(d.buffer, d.byteOffset, d.byteLength)
+            .getUint32(state.markerOffset + BLOCK_SIZE_V1 - 4, true);
+          const calcCrc = crc32(d.subarray(state.markerOffset, state.markerOffset + BLOCK_SIZE_V1 - 4));
+          lines.push(t("infoMarkerFound", {
+            offset: hex32(state.markerOffset),
+            ssid,
+            crc: storedCrc === calcCrc ? t("infoCrcOk") : t("infoCrcBad"),
+          }));
+        } else {
+          lines.push(t("infoMarkerMissing"));
+        }
+
+        box.replaceChildren(...lines.map((line) => {
+          const div = document.createElement("div");
+          div.textContent = line;
+          return div;
+        }));
+        box.hidden = false;
+      }
+
+      function syncIpModeUI() {
+        const isV1 = state.markerVersion === 1;
+        $("ip-mode-static").disabled = isV1;
+        if (isV1 && $("ip-mode-static").checked) {
+          $("ip-mode-dhcp").checked = true;
+        }
+        $("wifi-v1-note").hidden = !isV1;
+        const useStatic = !isV1 && $("ip-mode-static").checked;
+        $("static-ip-fields").hidden = !useStatic;
+        $("static-ip").required = useStatic;
+        $("static-gateway").required = useStatic;
+        $("static-subnet").required = useStatic;
+      }
+
+      function syncWifiToggleUI() {
+        const enabled = $("embed-wifi").checked;
+        $("wifi-fields").hidden = !enabled;
+        $("ssid").required = enabled;
+        $("wifi-no-marker-note").hidden = !state.rawBytes || state.markerOffset >= 0;
+        syncIpModeUI();
+        $("out-filename").value = suggestOutputName();
+        updateFallbackCommands();
+      }
+
+      $("embed-wifi").addEventListener("change", syncWifiToggleUI);
+      $("ip-mode-dhcp").addEventListener("change", syncIpModeUI);
+      $("ip-mode-static").addEventListener("change", syncIpModeUI);
+
+      $("file").addEventListener("change", async () => {
+        const file = $("file").files[0];
+        if (!file) {
+          state.rawBytes = null;
+          state.rawFileName = "";
+          state.markerOffset = -1;
+          state.markerVersion = 0;
+          renderFileInfo();
+          $("wifi-no-marker-note").hidden = true;
+          $("wifi-v1-note").hidden = true;
+          updateFallbackCommands();
+          return;
+        }
+        state.rawFileName = file.name;
+        state.rawBytes = new Uint8Array(await file.arrayBuffer());
+        const blk = findProvisioningBlock(state.rawBytes);
+        state.markerOffset = blk ? blk.offset : -1;
+        state.markerVersion = blk ? blk.version : 0;
+        $("embed-wifi").checked = state.markerOffset >= 0;
+        renderFileInfo();
+        syncWifiToggleUI();
+        $("checksum-box").hidden = true;
+        syncAria($("file"));
+      });
+
+      $("patch-form").addEventListener("submit", (e) => e.preventDefault());
+
+      async function prepareBinary() {
+        const file = $("file").files[0];
+        if (!file || !state.rawBytes) {
+          $("file").focus();
+          throw new Error(t("errNoFile"));
+        }
+        const buf = new Uint8Array(state.rawBytes);
+        if ($("embed-wifi").checked) {
+          const blk = findProvisioningBlock(buf);
+          if (!blk) throw new Error(t("errNotFound"));
+          const ssidVal = $("ssid").value;
+          if (!ssidVal) {
+            $("ssid").focus();
+            throw new Error(t("errSsidRequired"));
+          }
+          const useStatic = $("ip-mode-static").checked;
+          if (blk.version === 1) {
+            if (useStatic) throw new Error(t("errV1StaticUnsupported"));
+            const payload = new Uint8Array(BLOCK_SIZE_V1 - 4);
+            payload.set(MAGIC_V1, 0);
+            payload.set(encodeField(ssidVal, 32, "SSID"), 16);
+            payload.set(encodeField($("pass").value, 64, "Password"), 49);
+            payload.set(encodeField($("name").value, 32, "Device name"), 114);
+            const crc = crc32(payload);
+            buf.set(payload, blk.offset);
+            new DataView(buf.buffer, buf.byteOffset, buf.byteLength).setUint32(blk.offset + BLOCK_SIZE_V1 - 4, crc, true);
+          } else {
+            let staticFlag = 0;
+            let ipBytes = new Uint8Array(4);
+            let gwBytes = new Uint8Array(4);
+            let snBytes = new Uint8Array([255, 255, 255, 0]);
+            let dnsBytes = new Uint8Array(4);
+            if (useStatic) {
+              ipBytes = parseIpv4($("static-ip").value);
+              if (!ipBytes || isZeroIpv4(ipBytes) || isBroadcastIpv4(ipBytes)) {
+                $("static-ip").focus();
+                throw new Error(t("errInvalidIp", { field: t("staticIpLabel") }));
+              }
+              gwBytes = parseIpv4($("static-gateway").value);
+              if (!gwBytes || isZeroIpv4(gwBytes)) {
+                $("static-gateway").focus();
+                throw new Error(t("errInvalidIp", { field: t("staticGatewayLabel") }));
+              }
+              snBytes = parseIpv4($("static-subnet").value || "255.255.255.0");
+              if (!snBytes || isZeroIpv4(snBytes)) {
+                $("static-subnet").focus();
+                throw new Error(t("errInvalidIp", { field: t("staticSubnetLabel") }));
+              }
+              const rawDns = ($("static-dns").value || "").trim();
+              if (rawDns) {
+                dnsBytes = parseIpv4(rawDns);
+                if (!dnsBytes) {
+                  $("static-dns").focus();
+                  throw new Error(t("errInvalidIp", { field: t("staticDnsLabel") }));
+                }
+              } else {
+                dnsBytes = new Uint8Array(gwBytes);
+              }
+              staticFlag = 1;
+            }
+
+            const payload = new Uint8Array(BLOCK_SIZE_V2 - 4);
+            payload.set(MAGIC_V2, 0);
+            payload.set(encodeField(ssidVal, 32, "SSID"), 16);
+            payload.set(encodeField($("pass").value, 64, "Password"), 49);
+            payload.set(encodeField($("name").value, 32, "Device name"), 114);
+            payload[147] = staticFlag;
+            payload.set(ipBytes, 148);
+            payload.set(gwBytes, 152);
+            payload.set(snBytes, 156);
+            payload.set(dnsBytes, 160);
+            const crc = crc32(payload);
+            buf.set(payload, blk.offset);
+            new DataView(buf.buffer, buf.byteOffset, buf.byteLength).setUint32(blk.offset + BLOCK_SIZE_V2 - 4, crc, true);
+          }
+          updateEspChecksum(buf);
+        }
+
+        const outName = ($("out-filename").value || suggestOutputName()).trim() || "firmware.bin";
+        const c32 = crc32(buf);
+        const sha = await sha256Hex(buf);
+        const box = $("checksum-box");
+        const items = [
+          t("sumSize", { size: fmtNum(buf.length) }),
+          t("sumCrc32", { crc: hex32(c32) }),
+        ];
+        if (sha) items.push(t("sumSha256", { sha }));
+        box.replaceChildren(...items.map((txt) => {
+          const div = document.createElement("div");
+          const code = document.createElement("code");
+          code.textContent = txt;
+          div.append(code);
+          return div;
+        }));
+        box.hidden = false;
+        return { bytes: buf, filename: outName, crc32: c32, sha256: sha };
+      }
+
+      // Copy buttons
+      function wireCopyButton(btnId, codeId) {
+        $(btnId).addEventListener("click", async () => {
+          const text = $(codeId).textContent || "";
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.append(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+          }
+          const btn = $(btnId);
+          const prev = t("copyBtn");
+          btn.textContent = t("copiedBtn");
+          setTimeout(() => { btn.textContent = prev; }, 1600);
+        });
+      }
+      wireCopyButton("btn-copy-esptool", "esptool-cmd");
+      wireCopyButton("btn-copy-curl", "curl-cmd");
+
+      function updateFallbackCommands() {
+        const fname = ($("out-filename").value || suggestOutputName() || "lumiwatt-de-patched.bin").trim();
+        const baud = $("serial-baud").value || "115200";
+        $("esptool-cmd").textContent =
+          `esptool.py --chip esp8266 --port COM3 --baud ${baud} write_flash -fm dout 0x00000 ${fname}`;
+
+        const rawHost = ($("tasmota-host").value || "192.168.178.50").trim().replace(/^http:\/\//i, "").replace(/\/+$/, "");
+        const hasPass = Boolean($("tasmota-pass").value);
+        const user = ($("tasmota-user").value || "admin").trim() || "admin";
+        const authFlag = hasPass ? ` -u ${user}:<PASS>` : "";
+        $("curl-cmd").textContent = `curl${authFlag} -F "u2=@${fname}" http://${rawHost}/u2`;
+      }
+
+      $("serial-baud").addEventListener("change", updateFallbackCommands);
+      $("tasmota-host").addEventListener("input", updateFallbackCommands);
+      $("tasmota-user").addEventListener("input", updateFallbackCommands);
+      $("tasmota-pass").addEventListener("input", updateFallbackCommands);
+      $("out-filename").addEventListener("input", updateFallbackCommands);
+
+      // Capability banners & localhost detection
+      function updateCapabilityBanners() {
+        const banner = $("serial-cap-banner");
+        const flashBtn = $("btn-flash-serial");
+        if (!("serial" in navigator)) {
+          banner.hidden = false;
+          banner.textContent = location.protocol === "file:"
+            ? t("serialFileProtocolHint")
+            : t("serialUnsupportedHint");
+          flashBtn.disabled = true;
+        } else {
+          banner.hidden = true;
+          flashBtn.disabled = state.serialBusy;
+        }
+
+        const tBanner = $("tasmota-mode-banner");
+        tBanner.className = "callout " + (state.serverMode ? "ok" : "warn");
+        tBanner.textContent = state.serverMode ? t("tasmotaModeServer") : t("tasmotaModeStandalone");
+        $("btn-tasmota-check").hidden = !state.serverMode;
+
+        const hasSavePicker = typeof window.showSaveFilePicker === "function";
+        $("btn-save-usb").hidden = !hasSavePicker;
+        $("usb-no-picker-note").hidden = hasSavePicker;
+      }
+
+      async function probeLocalServer() {
+        if (location.protocol !== "http:" && location.protocol !== "https:") {
+          state.serverMode = false;
+          updateCapabilityBanners();
+          return;
+        }
+        try {
+          const resp = await fetch("/api/capabilities", { cache: "no-store" });
+          if (resp.ok) {
+            const data = await resp.json();
+            if (data && data.server && typeof data.token === "string") {
+              state.serverMode = true;
+              state.csrfToken = data.token;
+            }
+          }
+        } catch {
+          state.serverMode = false;
+        }
+        updateCapabilityBanners();
+      }
+
+      // ============================================================
+      // Pure-JS ESP8266 ROM Bootloader SLIP Flasher (Web Serial API)
+      // ============================================================
+      const ESP_CMD_FLASH_BEGIN = 0x02;
+      const ESP_CMD_FLASH_DATA  = 0x03;
+      const ESP_CMD_FLASH_END   = 0x04;
+      const ESP_CMD_SYNC        = 0x08;
+      const ESP_CMD_READ_REG    = 0x0A;
+      const ESP_FLASH_BLOCK     = 1024;
+      const ESP_SECTOR_SIZE     = 4096;
+
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      function slipEncode(bytes) {
+        const out = [0xC0];
+        for (let i = 0; i < bytes.length; i++) {
+          const b = bytes[i];
+          if (b === 0xC0) out.push(0xDB, 0xDC);
+          else if (b === 0xDB) out.push(0xDB, 0xDD);
+          else out.push(b);
+        }
+        out.push(0xC0);
+        return new Uint8Array(out);
+      }
+
+      function espChecksum(bytes) {
+        let xor = 0xEF;
+        for (let i = 0; i < bytes.length; i++) xor ^= bytes[i];
+        return xor & 0xFF;
+      }
+
+      // ESP8266 ROM bootloader SPIEraseArea bug workaround (matches esptool.py)
+      function getEsp8266EraseSize(offset, size) {
+        const sectorsPerBlock = 16;
+        const numSectors = Math.floor((size + ESP_SECTOR_SIZE - 1) / ESP_SECTOR_SIZE);
+        const startSector = Math.floor(offset / ESP_SECTOR_SIZE);
+        let headSectors = sectorsPerBlock - (startSector % sectorsPerBlock);
+        if (numSectors < headSectors) headSectors = numSectors;
+        if (numSectors < 2 * headSectors) {
+          return Math.floor((numSectors + 1) / 2) * ESP_SECTOR_SIZE;
+        }
+        return (numSectors - headSectors) * ESP_SECTOR_SIZE;
+      }
+
+      function u32WordsToBytes(words) {
+        const buf = new Uint8Array(words.length * 4);
+        const view = new DataView(buf.buffer);
+        words.forEach((w, i) => view.setUint32(i * 4, w >>> 0, true));
+        return buf;
+      }
+
+      function buildCommandPacket(op, payload, checksum = 0) {
+        const pkt = new Uint8Array(8 + payload.length);
+        const view = new DataView(pkt.buffer);
+        view.setUint8(0, 0x00);
+        view.setUint8(1, op & 0xFF);
+        view.setUint16(2, payload.length, true);
+        view.setUint32(4, checksum >>> 0, true);
+        pkt.set(payload, 8);
+        return pkt;
+      }
+
+      class SlipReader {
+        constructor(reader) {
+          this.reader = reader;
+          this.buffer = [];
+          this.inFrame = false;
+          this.escaped = false;
+          this.queue = [];
+          this.waiters = [];
+          this.closed = false;
+          this.error = null;
+          this.totalBytes = 0;
+          this.sampleBytes = [];
+          this._pump();
+        }
+
+        async _pump() {
+          try {
+            while (true) {
+              const { value, done } = await this.reader.read();
+              if (done) break;
+              if (!value) continue;
+              for (let i = 0; i < value.length; i++) {
+                this._feed(value[i]);
+              }
+            }
+          } catch (err) {
+            this.error = err;
+          } finally {
+            this.closed = true;
+            while (this.waiters.length) {
+              const w = this.waiters.shift();
+              clearTimeout(w.timer);
+              w.resolve(null);
+            }
+          }
+        }
+
+        _feed(b) {
+          this.totalBytes++;
+          if (this.sampleBytes.length < 48) {
+            this.sampleBytes.push(b);
+          }
+          if (b === 0xC0) {
+            if (this.inFrame && this.buffer.length > 0) {
+              const frame = new Uint8Array(this.buffer);
+              this.buffer = [];
+              if (this.waiters.length) {
+                const w = this.waiters.shift();
+                clearTimeout(w.timer);
+                w.resolve(frame);
+              } else {
+                this.queue.push(frame);
+              }
+            } else {
+              this.buffer = [];
+            }
+            // Keep inFrame=true so stray 0xC0 in boot noise cannot invert framing.
+            this.inFrame = true;
+            this.escaped = false;
+            return;
+          }
+          if (!this.inFrame) return;
+          if (this.escaped) {
+            this.escaped = false;
+            if (b === 0xDC) this.buffer.push(0xC0);
+            else if (b === 0xDD) this.buffer.push(0xDB);
+            else this.buffer.push(b);
+          } else if (b === 0xDB) {
+            this.escaped = true;
+            return;
+          } else {
+            this.buffer.push(b);
+          }
+          if (this.buffer.length > 4096) {
+            this.buffer = [];
+          }
+        }
+
+        flush() {
+          this.queue = [];
+        }
+
+        nextFrame(timeoutMs) {
+          if (this.queue.length) return Promise.resolve(this.queue.shift());
+          if (this.closed) return Promise.resolve(null);
+          return new Promise((resolve) => {
+            const waiter = { resolve, timer: null };
+            waiter.timer = setTimeout(() => {
+              const idx = this.waiters.indexOf(waiter);
+              if (idx >= 0) this.waiters.splice(idx, 1);
+              resolve(null);
+            }, timeoutMs);
+            this.waiters.push(waiter);
+          });
+        }
+
+        async drain(quietMs = 60, maxFrames = 7) {
+          for (let i = 0; i < maxFrames; i++) {
+            const f = await this.nextFrame(quietMs);
+            if (!f) break;
+          }
+        }
+      }
+
+      function parseResponse(frame) {
+        if (!frame || frame.length < 10 || frame[0] !== 0x01) return null;
+        const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
+        const op = view.getUint8(1);
+        const len = view.getUint16(2, true);
+        const val = view.getUint32(4, true);
+        const err = frame[frame.length - 2];
+        const status = frame[frame.length - 1];
+        return { op, len, val, err, status };
+      }
+
+      function appendSerialLog(line) {
+        const log = $("serial-log");
+        log.hidden = false;
+        log.textContent += line + "\n";
+        log.scrollTop = log.scrollHeight;
+      }
+
+      async function sendEspCommand(writer, slip, op, payload, checksum = 0, timeoutMs = 3000) {
+        const pkt = slipEncode(buildCommandPacket(op, payload, checksum));
+        await writer.write(pkt);
+        const deadline = Date.now() + timeoutMs;
+        while (Date.now() < deadline) {
+          const remaining = Math.max(50, deadline - Date.now());
+          const frame = await slip.nextFrame(remaining);
+          if (!frame) break;
+          const resp = parseResponse(frame);
+          if (resp && resp.op === op) return resp;
+        }
+        return null;
+      }
+
+      async function safeSetSignals(port, signals) {
+        try {
+          await port.setSignals(signals);
+          return;
+        } catch {
+          // Some Chromium / USB-UART combinations reject combined DTR+RTS updates.
+        }
+        if ("requestToSend" in signals) {
+          try { await port.setSignals({ requestToSend: signals.requestToSend }); } catch { /* ignore */ }
+        }
+        if ("dataTerminalReady" in signals) {
+          try { await port.setSignals({ dataTerminalReady: signals.dataTerminalReady }); } catch { /* ignore */ }
+        }
+      }
+
+      async function trySyncBurst(writer, slip, syncPayload, abortCtrl, count = 7) {
+        slip.flush();
+        for (let i = 0; i < count; i++) {
+          if (abortCtrl.signal.aborted) throw new Error(t("serialAborted"));
+          const resp = await sendEspCommand(writer, slip, ESP_CMD_SYNC, syncPayload, 0, 120);
+          if (resp && resp.err === 0) return true;
+        }
+        return false;
+      }
+
+      function formatPortInfo(port) {
+        try {
+          const info = port.getInfo ? port.getInfo() : {};
+          if (info.usbVendorId !== undefined && info.usbProductId !== undefined) {
+            const vid = info.usbVendorId.toString(16).toUpperCase().padStart(4, "0");
+            const pid = info.usbProductId.toString(16).toUpperCase().padStart(4, "0");
+            return `USB ${vid}:${pid}`;
+          }
+        } catch { /* ignore */ }
+        return "Serial";
+      }
+
+      async function flashViaWebSerial() {
+        if (state.serialBusy) return;
+        let prep;
+        try {
+          prep = await prepareBinary();
+        } catch (err) {
+          setStatus("serial-status", "err", err.message);
+          return;
+        }
+        const img = prep.bytes;
+        if (img.length >= 2 && img[0] === 0x1F && img[1] === 0x8B) {
+          setStatus("serial-status", "err", t("serialGzipError"));
+          return;
+        }
+        if (img.length < 16 || img[0] !== 0xE9) {
+          setStatus("serial-status", "err", t("serialInvalidHeader"));
+          return;
+        }
+
+        const baudRate = parseInt($("serial-baud").value, 10) || 115200;
+        const resetMode = $("serial-reset-mode").value || "auto";
+        const rebootAfter = $("serial-reboot").checked;
+        let port = null;
+        let reader = null;
+        let writer = null;
+        const abortCtrl = new AbortController();
+        state.serialAbort = abortCtrl;
+        state.serialBusy = true;
+        $("btn-flash-serial").disabled = true;
+        $("btn-abort-serial").hidden = false;
+        $("serial-progress-wrap").hidden = false;
+        $("serial-progress").value = 0;
+        $("serial-progress-text").textContent = "";
+        $("serial-log").textContent = "";
+        $("serial-log").hidden = false;
+        setStatus("serial-status", "", t("serialSyncStart"));
+
+        try {
+          port = await navigator.serial.requestPort();
+
+          // Build ESP_SYNC payload: 0x07 0x07 0x12 0x20 + 32 x 0x55
+          const syncPayload = new Uint8Array(36);
+          syncPayload.set([0x07, 0x07, 0x12, 0x20], 0);
+          syncPayload.fill(0x55, 4);
+
+          const strategies = resetMode === "manual"
+            ? [
+                { name: "manual", run: null },
+                { name: "manual", run: null },
+                { name: "manual", run: null },
+              ]
+            : [
+                {
+                  name: "direct",
+                  run: async () => {
+                    await safeSetSignals(port, { dataTerminalReady: false, requestToSend: false });
+                    await sleep(60);
+                  },
+                },
+                {
+                  name: "classic-reset",
+                  run: async () => {
+                    await safeSetSignals(port, { dataTerminalReady: false, requestToSend: true });
+                    await sleep(100);
+                    await safeSetSignals(port, { dataTerminalReady: true, requestToSend: false });
+                    await sleep(50);
+                    await safeSetSignals(port, { dataTerminalReady: false, requestToSend: false });
+                    await sleep(50);
+                  },
+                },
+                {
+                  name: "ch340-reset",
+                  run: async () => {
+                    await safeSetSignals(port, { dataTerminalReady: true, requestToSend: true });
+                    await sleep(100);
+                    await safeSetSignals(port, { dataTerminalReady: true, requestToSend: false });
+                    await sleep(100);
+                    await safeSetSignals(port, { dataTerminalReady: false, requestToSend: false });
+                    await sleep(50);
+                  },
+                },
+                {
+                  name: "classic-long",
+                  run: async () => {
+                    await safeSetSignals(port, { dataTerminalReady: false, requestToSend: true });
+                    await sleep(200);
+                    await safeSetSignals(port, { dataTerminalReady: true, requestToSend: false });
+                    await sleep(100);
+                    await safeSetSignals(port, { dataTerminalReady: false, requestToSend: false });
+                    await sleep(50);
+                  },
+                },
+              ];
+
+          let slip = null;
+          let synced = false;
+          const openAndSync = async (rate) => {
+            await port.open({ baudRate: rate, bufferSize: 16384 });
+            appendSerialLog(t("serialPortOpened", { info: formatPortInfo(port), baud: rate }));
+            reader = port.readable.getReader();
+            writer = port.writable.getWriter();
+            slip = new SlipReader(reader);
+            appendSerialLog(t("serialSyncStart"));
+            for (let sIdx = 0; sIdx < strategies.length; sIdx++) {
+              const strat = strategies[sIdx];
+              if (abortCtrl.signal.aborted) throw new Error(t("serialAborted"));
+              appendSerialLog(t("serialSyncAttempt", { n: sIdx + 1, total: strategies.length, mode: strat.name }));
+              if (strat.run) await strat.run();
+              if (await trySyncBurst(writer, slip, syncPayload, abortCtrl, 7)) {
+                return true;
+              }
+            }
+            return false;
+          };
+
+          synced = await openAndSync(baudRate);
+          if (!synced && baudRate !== 115200 && !abortCtrl.signal.aborted) {
+            appendSerialLog(t("serialBaudFallback", { baud: baudRate }));
+            try { if (reader) { await reader.cancel(); reader.releaseLock(); reader = null; } } catch { reader = null; }
+            try { if (writer) { writer.releaseLock(); writer = null; } } catch { writer = null; }
+            try { await port.close(); } catch { /* ignore */ }
+            await sleep(100);
+            synced = await openAndSync(115200);
+          }
+
+          if (!synced) {
+            if (!slip || slip.totalBytes === 0) {
+              appendSerialLog(t("serialDiagZeroBytes"));
+            } else {
+              const hex = slip.sampleBytes
+                .map((b) => b.toString(16).toUpperCase().padStart(2, "0"))
+                .join(" ");
+              const ascii = slip.sampleBytes
+                .map((b) => (b >= 0x20 && b <= 0x7E) ? String.fromCharCode(b) : ".")
+                .join("");
+              appendSerialLog(t("serialDiagRawBytes", { count: fmtNum(slip.totalBytes), hex, ascii }));
+            }
+            throw new Error("Bootloader SYNC timeout (GPIO0 → GND?)");
+          }
+          await slip.drain(60, 7);
+          appendSerialLog(t("serialSyncOk"));
+
+          // Optional best-effort chip ID read
+          try {
+            const mac0 = await sendEspCommand(writer, slip, ESP_CMD_READ_REG, u32WordsToBytes([0x3FF00050]), 0, 600);
+            const mac1 = await sendEspCommand(writer, slip, ESP_CMD_READ_REG, u32WordsToBytes([0x3FF00054]), 0, 600);
+            if (mac0 && mac1 && mac0.err === 0 && mac1.err === 0) {
+              const chipId = (((mac1.val & 0xFF) << 16) | ((mac0.val >>> 16) & 0xFFFF)) >>> 0;
+              appendSerialLog(t("serialChipInfo", { chipId: "0x" + chipId.toString(16).toUpperCase().padStart(6, "0") }));
+            }
+          } catch {
+            // Optional metadata only
+          }
+
+          const numBlocks = Math.ceil(img.length / ESP_FLASH_BLOCK);
+          const eraseSize = getEsp8266EraseSize(0, img.length);
+          appendSerialLog(t("serialErasing", { bytes: fmtNum(img.length) }));
+
+          const beginResp = await sendEspCommand(
+            writer,
+            slip,
+            ESP_CMD_FLASH_BEGIN,
+            u32WordsToBytes([eraseSize, numBlocks, ESP_FLASH_BLOCK, 0x00000]),
+            0,
+            30000
+          );
+          if (!beginResp || beginResp.err !== 0) {
+            throw new Error(`FLASH_BEGIN failed (${beginResp ? `err=0x${beginResp.err.toString(16)}, status=0x${beginResp.status.toString(16)}` : "timeout"})`);
+          }
+
+          for (let seq = 0; seq < numBlocks; seq++) {
+            if (abortCtrl.signal.aborted) throw new Error(t("serialAborted"));
+            const start = seq * ESP_FLASH_BLOCK;
+            const end = Math.min(start + ESP_FLASH_BLOCK, img.length);
+            const chunk = new Uint8Array(ESP_FLASH_BLOCK);
+            chunk.fill(0xFF);
+            chunk.set(img.subarray(start, end), 0);
+
+            const dataPayload = new Uint8Array(16 + ESP_FLASH_BLOCK);
+            dataPayload.set(u32WordsToBytes([ESP_FLASH_BLOCK, seq, 0, 0]), 0);
+            dataPayload.set(chunk, 16);
+
+            const resp = await sendEspCommand(
+              writer,
+              slip,
+              ESP_CMD_FLASH_DATA,
+              dataPayload,
+              espChecksum(chunk),
+              5000
+            );
+            if (!resp || resp.err !== 0) {
+              throw new Error(`FLASH_DATA failed at block ${seq} (${resp ? `err=0x${resp.err.toString(16)}, status=0x${resp.status.toString(16)}` : "timeout"})`);
+            }
+
+            const pct = Math.round(((seq + 1) / numBlocks) * 100);
+            $("serial-progress").value = pct;
+            $("serial-progress-text").textContent = t("serialWriting", {
+              pct: fmtNum(pct),
+              done: fmtNum(end),
+              total: fmtNum(img.length),
+            });
+          }
+
+          try {
+            await sendEspCommand(
+              writer,
+              slip,
+              ESP_CMD_FLASH_END,
+              u32WordsToBytes([rebootAfter ? 0 : 1]),
+              0,
+              2000
+            );
+          } catch {
+            // Immediate reboot may drop the port before ACK
+          }
+          if (rebootAfter) {
+            try {
+              await port.setSignals({ dataTerminalReady: false, requestToSend: true });
+              await sleep(100);
+              await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+            } catch {
+              // Ignore if not wired
+            }
+          }
+
+          const doneMsg = rebootAfter ? t("serialDone") : t("serialDoneNoReboot");
+          appendSerialLog(doneMsg);
+          setStatus("serial-status", "ok", doneMsg);
+        } catch (err) {
+          const msg = abortCtrl.signal.aborted
+            ? t("serialAborted")
+            : t("serialError", { msg: err && err.message ? err.message : String(err) });
+          appendSerialLog(msg);
+          setStatus("serial-status", abortCtrl.signal.aborted ? "warn" : "err", msg);
+        } finally {
+          try { if (reader) { await reader.cancel(); reader.releaseLock(); } } catch { /* ignore */ }
+          try { if (writer) { writer.releaseLock(); } } catch { /* ignore */ }
+          try { if (port) { await port.close(); } } catch { /* ignore */ }
+          state.serialAbort = null;
+          state.serialBusy = false;
+          $("btn-abort-serial").hidden = true;
+          $("btn-flash-serial").disabled = !("serial" in navigator);
+        }
+      }
+
+      $("btn-flash-serial").addEventListener("click", flashViaWebSerial);
+      $("btn-abort-serial").addEventListener("click", () => {
+        if (state.serialAbort) state.serialAbort.abort();
+      });
+
+      // ============================================================
+      // Tasmota HTTP Web-OTA Deploy (/u2)
+      // ============================================================
+      function normalizeTasmotaHost(raw) {
+        let s = (raw || "").trim();
+        if (!s || /[\s\r\n]/.test(s)) return null;
+        if (!/^https?:\/\//i.test(s)) s = "http://" + s;
+        let url;
+        try {
+          url = new URL(s);
+        } catch {
+          return null;
+        }
+        if (url.protocol !== "http:" || url.username || url.password) return null;
+        if (url.pathname !== "/" || url.search || url.hash) return null;
+        if (!url.hostname) return null;
+        return url.host;
+      }
+
+      function buildBasicAuthHeader() {
+        const pass = $("tasmota-pass").value;
+        if (!pass) return null;
+        const user = ($("tasmota-user").value || "admin").trim() || "admin";
+        const bytes = new TextEncoder().encode(`${user}:${pass}`);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return "Basic " + btoa(bin);
+      }
+
+      $("btn-tasmota-check").addEventListener("click", async () => {
+        const host = normalizeTasmotaHost($("tasmota-host").value);
+        if (!host) {
+          $("tasmota-host").focus();
+          setStatus("tasmota-status", "err", t("tasmotaInvalidHost"));
+          return;
+        }
+        setStatus("tasmota-status", "", t("tasmotaChecking"));
+        try {
+          const resp = await fetch("/api/tasmota-check", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Patcher-Token": state.csrfToken,
+            },
+            body: JSON.stringify({
+              host,
+              username: ($("tasmota-user").value || "admin").trim() || "admin",
+              password: $("tasmota-pass").value || "",
+            }),
+          });
+          const data = await resp.json();
+          if (data.ok) {
+            if (data.version) {
+              setStatus("tasmota-status", "ok", t("tasmotaCheckOk", {
+                version: data.version,
+                hardware: data.hardware || "ESP8266",
+              }));
+            } else {
+              setStatus("tasmota-status", "ok", t("tasmotaCheckOkGeneric", { status: data.httpStatus || 200 }));
+            }
+          } else if (data.code === "auth_required") {
+            setStatus("tasmota-status", "err", t("tasmotaAuthRequired"));
+          } else {
+            setStatus("tasmota-status", "err", t("tasmotaUnreachable", { detail: data.detail || data.code || "error" }));
+          }
+        } catch (err) {
+          setStatus("tasmota-status", "err", t("tasmotaUnreachable", { detail: err.message }));
+        }
+      });
+
+      $("btn-tasmota-upload").addEventListener("click", async () => {
+        const host = normalizeTasmotaHost($("tasmota-host").value);
+        if (!host) {
+          $("tasmota-host").focus();
+          setStatus("tasmota-status", "err", t("tasmotaInvalidHost"));
+          return;
+        }
+        let prep;
+        try {
+          prep = await prepareBinary();
+        } catch (err) {
+          setStatus("tasmota-status", "err", err.message);
+          return;
+        }
+
+        if (state.serverMode) {
+          const prog = $("tasmota-progress");
+          prog.hidden = false;
+          prog.value = 0;
+          $("btn-tasmota-upload").disabled = true;
+          setStatus("tasmota-status", "", t("tasmotaUploading", { pct: 0 }));
+
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", "/api/tasmota-upload", true);
+          xhr.setRequestHeader("X-Patcher-Token", state.csrfToken);
+          xhr.setRequestHeader("X-Tasmota-Host", host);
+          xhr.setRequestHeader("X-Firmware-Name", prep.filename);
+          xhr.setRequestHeader("Content-Type", "application/octet-stream");
+          const auth = buildBasicAuthHeader();
+          if (auth) xhr.setRequestHeader("X-Tasmota-Auth", auth);
+
+          xhr.upload.addEventListener("progress", (e) => {
+            if (e.lengthComputable) {
+              const pct = Math.round((e.loaded / e.total) * 100);
+              prog.value = pct;
+              setStatus("tasmota-status", "", t("tasmotaUploading", { pct: fmtNum(pct) }));
+            }
+          });
+
+          xhr.addEventListener("load", () => {
+            $("btn-tasmota-upload").disabled = false;
+            try {
+              const data = JSON.parse(xhr.responseText);
+              if (data.ok) {
+                prog.value = 100;
+                setStatus("tasmota-status", "ok", t("tasmotaUploadOk"));
+              } else if (data.code === "not_enough_space") {
+                setStatus("tasmota-status", "err", t("tasmotaUploadSpace"));
+                $("tasmota-minimal-tip").className = "callout err";
+              } else if (data.code === "auth_required") {
+                setStatus("tasmota-status", "err", t("tasmotaAuthRequired"));
+              } else {
+                setStatus("tasmota-status", "err", t("tasmotaUploadFailed", { detail: data.detail || data.code || xhr.status }));
+              }
+            } catch {
+              setStatus("tasmota-status", "err", t("tasmotaUploadFailed", { detail: `HTTP ${xhr.status}` }));
+            }
+          });
+
+          xhr.addEventListener("error", () => {
+            $("btn-tasmota-upload").disabled = false;
+            setStatus("tasmota-status", "err", t("tasmotaUnreachable", { detail: "network error" }));
+          });
+
+          xhr.send(prep.bytes);
+          return;
+        }
+
+        // Standalone file:// fallback via hidden multipart form POST in a new tab
+        const url = `http://${host}/u2`;
+        const fileObj = new File([prep.bytes], prep.filename, { type: "application/octet-stream" });
+        const dt = new DataTransfer();
+        dt.items.add(fileObj);
+        const form = $("tasmota-direct-form");
+        const fileInput = $("tasmota-direct-file");
+        form.action = url;
+        fileInput.files = dt.files;
+        form.submit();
+        setStatus("tasmota-status", "ok", t("tasmotaStandaloneSent", { url }));
+      });
+
+      // ============================================================
+      // USB Stick / Local File Save
+      // ============================================================
+      $("btn-save-usb").addEventListener("click", async () => {
+        let prep;
+        try {
+          prep = await prepareBinary();
+        } catch (err) {
+          setStatus("usb-status", "err", err.message);
+          return;
+        }
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: prep.filename,
+            types: [{
+              description: "Firmware Binary",
+              accept: { "application/octet-stream": [".bin", ".gz"] },
+            }],
+          });
+          const writable = await handle.createWritable();
+          await writable.write(prep.bytes);
+          await writable.close();
+          setStatus("usb-status", "ok", t("usbSavedOk", { name: handle.name || prep.filename }));
+        } catch (err) {
+          if (err && err.name === "AbortError") {
+            setStatus("usb-status", "warn", t("usbCanceled"));
+          } else {
+            setStatus("usb-status", "err", err && err.message ? err.message : String(err));
+          }
+        }
+      });
+
+      $("btn-download").addEventListener("click", async () => {
+        let prep;
+        try {
+          prep = await prepareBinary();
+        } catch (err) {
+          setStatus("usb-status", "err", err.message);
+          return;
+        }
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([buf], { type: "application/octet-stream" }));
-        a.download = outName;
+        a.href = URL.createObjectURL(new Blob([prep.bytes], { type: "application/octet-stream" }));
+        a.download = prep.filename;
         a.click();
-        URL.revokeObjectURL(a.href);
-        status.className = "ok";
-        status.textContent = s.ok;
-      } catch (err) {
-        status.className = "err";
-        status.textContent = err.message;
-      }
-    });
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        setStatus("usb-status", "ok", t("usbDownloadedOk", { name: prep.filename }));
+      });
+
+      // Init
+      langSel.addEventListener("change", applyLang);
+      applyLang();
+      syncWifiToggleUI();
+      probeLocalServer();
+    })();
   </script>
 </body>
 </html>
