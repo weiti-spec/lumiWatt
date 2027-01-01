@@ -28,14 +28,12 @@ IrPort::IrPort(RingLogger& logger)
       rawCapturing_(false),
       rawEndMs_(0),
       rawLen_(0),
-      pinState_(PinState::Idle),
-      pinEnableInf_(false),
-      pinWakeLeft_(0),
-      pinDigitIdx_(0),
-      pinPulsesLeft_(0),
-      pinNextMs_(0) {
+      pinResult_(PinResult::None),
+      pinVerifying_(false),
+      pinExpectExtended_(false),
+      pinVerifyStartMs_(0),
+      pinVerifyStartFrames_(0) {
     memset(rawBuf_, 0, sizeof(rawBuf_));
-    memset(pinDigits_, 0, sizeof(pinDigits_));
 }
 
 void IrPort::begin(const ConfigData& cfg) {
@@ -84,122 +82,66 @@ void IrPort::startRawCapture(uint32_t nowMs, uint32_t durationMs) {
     rawCapturing_ = true;
 }
 
-ErrorCode IrPort::startPinSend(const char pin[4], bool enableInf, uint32_t nowMs) {
-    if (pinState_ != PinState::Idle) {
-        return ErrorCode::PinBusy;
+ErrorCode IrPort::startPinSend(const char pin[4], bool enableInf, bool disablePin,
+                                uint8_t infStepsOverride, uint32_t nowMs) {
+    uint8_t steps = infStepsOverride;
+    if (enableInf && steps == 0) {
+        steps = reading().hasExport ? profile_->pinTiming.infMenuSteps2Dir
+                                    : profile_->pinTiming.infMenuSteps1Dir;
     }
-    if (!pin) {
-        return ErrorCode::PinInvalid;
+
+    const ErrorCode err = pinSeq_.start(pin, profile_->pinTiming, enableInf, disablePin, steps, nowMs);
+    if (err != ErrorCode::Ok) {
+        return err;
     }
-    for (int i = 0; i < 4; ++i) {
-        if (pin[i] < '0' || pin[i] > '9') {
-            memset(pinDigits_, 0, sizeof(pinDigits_));
-            return ErrorCode::PinInvalid;
-        }
-        pinDigits_[i] = static_cast<uint8_t>(pin[i] - '0');
-    }
-    pinEnableInf_ = enableInf;
-    pinWakeLeft_ = profile_->pinTiming.wakePulses > 0 ? profile_->pinTiming.wakePulses : 1;
-    pinDigitIdx_ = 0;
-    pinPulsesLeft_ = 0;
+
+    pinResult_ = PinResult::None;
+    pinVerifying_ = false;
+    pinExpectExtended_ = enableInf;
 
     Serial.end();
     pinMode(1, OUTPUT);
     setTxLed(false);
-
-    pinState_ = PinState::WakeOn;
-    pinNextMs_ = nowMs + 50;
     return ErrorCode::Ok;
 }
 
-void IrPort::stepPinBlinker(uint32_t nowMs, uint32_t utcEpoch, uint32_t uptimeSec) {
-    if (pinState_ == PinState::Idle || static_cast<int32_t>(nowMs - pinNextMs_) < 0) {
-        return;
+const char* IrPort::pinStateName() const {
+    if (pinSeq_.isActive()) {
+        return "sending";
     }
-    const PinTiming& pt = profile_->pinTiming;
-
-    switch (pinState_) {
-        case PinState::WakeOn:
-            setTxLed(true);
-            pinNextMs_ = nowMs + pt.wakeMs;
-            pinState_ = PinState::WakeOff;
-            break;
-
-        case PinState::WakeOff:
-            setTxLed(false);
-            if (pinWakeLeft_ > 1) {
-                --pinWakeLeft_;
-                pinNextMs_ = nowMs + pt.interPulseMs;
-                pinState_ = PinState::WakeOn;
-            } else {
-                pinDigitIdx_ = 0;
-                pinPulsesLeft_ = pinDigits_[0];
-                pinNextMs_ = nowMs + pt.interDigitMs;
-                pinState_ = (pinPulsesLeft_ > 0) ? PinState::DigitOn : PinState::InterDigit;
-            }
-            break;
-
-        case PinState::DigitOn:
-            setTxLed(true);
-            pinNextMs_ = nowMs + pt.shortPulseMs;
-            pinState_ = PinState::DigitOff;
-            break;
-
-        case PinState::DigitOff:
-            setTxLed(false);
-            if (pinPulsesLeft_ > 1) {
-                --pinPulsesLeft_;
-                pinNextMs_ = nowMs + pt.interPulseMs;
-                pinState_ = PinState::DigitOn;
-            } else {
-                pinNextMs_ = nowMs + pt.interDigitMs;
-                pinState_ = PinState::InterDigit;
-            }
-            break;
-
-        case PinState::InterDigit:
-            ++pinDigitIdx_;
-            if (pinDigitIdx_ < 4) {
-                pinPulsesLeft_ = pinDigits_[pinDigitIdx_];
-                if (pinPulsesLeft_ > 0) {
-                    setTxLed(true);
-                    pinNextMs_ = nowMs + pt.shortPulseMs;
-                    pinState_ = PinState::DigitOff;
-                } else {
-                    pinNextMs_ = nowMs + pt.interDigitMs;
-                }
-            } else if (pinEnableInf_) {
-                pinState_ = PinState::InfOn;
-                pinNextMs_ = nowMs + pt.interDigitMs;
-            } else {
-                pinState_ = PinState::Done;
-                pinNextMs_ = nowMs + 100;
-            }
-            break;
-
-        case PinState::InfOn:
-            setTxLed(true);
-            pinNextMs_ = nowMs + pt.infConfirmMs;
-            pinState_ = PinState::Done;
-            break;
-
-        case PinState::Done:
-            setTxLed(false);
-            // Wipe PIN from RAM immediately (ADR-0001 Least Privilege)
-            memset(pinDigits_, 0, sizeof(pinDigits_));
-            openUart();
-            pinState_ = PinState::Idle;
-            logger_.log(LogLevel::Info, LogModule::Pin, utcEpoch, uptimeSec, "pin.send_done");
-            break;
-
-        case PinState::Idle:
-            break;
+    if (pinVerifying_) {
+        return "verifying";
     }
+    return "idle";
+}
+
+const char* IrPort::pinResultName() const {
+    switch (pinResult_) {
+        case PinResult::Ok:     return "ok";
+        case PinResult::Failed: return "failed";
+        case PinResult::None:   return "none";
+    }
+    return "none";
 }
 
 void IrPort::loop(uint32_t nowMs, uint32_t utcEpoch, uint32_t uptimeSec) {
-    if (pinState_ != PinState::Idle) {
-        stepPinBlinker(nowMs, utcEpoch, uptimeSec);
+    if (pinSeq_.isActive()) {
+        const PinStepOutput out = pinSeq_.step(nowMs);
+        if (out.ledChanged) {
+            setTxLed(out.ledOn);
+        }
+        if (out.finished) {
+            setTxLed(false);
+            openUart();
+            logger_.log(LogLevel::Info, LogModule::Pin, utcEpoch, uptimeSec, "pin.send_done");
+            if (pinExpectExtended_ && !useD0_) {
+                pinVerifying_ = true;
+                pinVerifyStartMs_ = nowMs;
+                pinVerifyStartFrames_ = reading().validFrames;
+            } else {
+                pinResult_ = PinResult::Ok;
+            }
+        }
         return;
     }
 
@@ -222,6 +164,20 @@ void IrPort::loop(uint32_t nowMs, uint32_t utcEpoch, uint32_t uptimeSec) {
             d0_.feedByte(b, nowMs);
         } else {
             sml_.feedByte(b, nowMs);
+        }
+    }
+
+    if (pinVerifying_) {
+        const MeterReading& r = reading();
+        if (r.validFrames > pinVerifyStartFrames_ &&
+            (r.hasPower || (r.hasImport && !r.importIsIntegerOnly))) {
+            pinVerifying_ = false;
+            pinResult_ = PinResult::Ok;
+            logger_.log(LogLevel::Info, LogModule::Pin, utcEpoch, uptimeSec, "pin.verify_ok");
+        } else if ((nowMs - pinVerifyStartMs_) >= 10000UL) {
+            pinVerifying_ = false;
+            pinResult_ = PinResult::Failed;
+            logger_.log(LogLevel::Warn, LogModule::Pin, utcEpoch, uptimeSec, "pin.verify_failed");
         }
     }
 }

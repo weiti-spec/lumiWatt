@@ -2,15 +2,16 @@
 
 #include "core/crc32.h"
 #include "core/hardware.h"
+#include <memory>
 #include <string.h>
 
 namespace lumiwatt {
 
-// Large scratch buffers live in BSS instead of on the 4 KB ESP8266 cont stack.
-// ConfigData is ~2.7 KB; placing several copies on the stack overflowed it and
-// caused a boot loop. ConfigStore is single-threaded (Arduino loop context only).
+// Large scratch record lives in BSS instead of on the 4 KB ESP8266 cont stack.
+// Temporary ConfigData buffers are allocated transiently on the heap during
+// load()/save() to avoid holding ~2.7 KB of permanent BSS while keeping stack
+// usage minimal. ConfigStore is single-threaded (Arduino loop context only).
 static ConfigRecord s_scratchRecord;
-static ConfigData   s_scratchData;
 
 static void safeCopy(char* dst, size_t dstSize, const char* src) {
     if (!dst || dstSize == 0) {
@@ -266,9 +267,10 @@ bool ConfigStore::load() {
     ConfigRecordHeader h0{}, h1{};
     bool m0 = false, m1 = false;
 
-    // Sector 0 is decoded straight into config_, sector 1 into the shared scratch buffer.
+    // Sector 0 is decoded straight into config_, sector 1 into a transient heap buffer.
     const bool v0 = readAndValidateSector(sectorAddress(0), h0, config_, m0);
-    const bool v1 = readAndValidateSector(sectorAddress(1), h1, s_scratchData, m1);
+    std::unique_ptr<ConfigData> s1(new ConfigData);
+    const bool v1 = s1 ? readAndValidateSector(sectorAddress(1), h1, *s1, m1) : false;
 
     if (!v0 && !v1) {
         setDefaultConfig(config_);
@@ -284,7 +286,7 @@ bool ConfigStore::load() {
         activeSector_ = 0;
         migrated_ = m0;
     } else {
-        config_ = s_scratchData;
+        config_ = *s1;
         revision_ = h1.revision;
         activeSector_ = 1;
         migrated_ = m1;
@@ -328,7 +330,9 @@ bool ConfigStore::save() {
     // Readback verification
     ConfigRecordHeader checkHdr{};
     bool checkMigrated = false;
-    if (!readAndValidateSector(addr, checkHdr, s_scratchData, checkMigrated) ||
+    std::unique_ptr<ConfigData> verifyBuf(new ConfigData);
+    if (!verifyBuf ||
+        !readAndValidateSector(addr, checkHdr, *verifyBuf, checkMigrated) ||
         checkHdr.revision != nextRev) {
         return false;
     }

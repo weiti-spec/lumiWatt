@@ -34,6 +34,7 @@ private:
     bool verifyAndParseFrame(uint32_t nowMs);
     bool parseTlvValue(const uint8_t* buf, size_t len, size_t& pos,
                        uint8_t& outType, uint32_t& outDataStart, uint32_t& outDataLen);
+    bool skipListItems(const uint8_t* buf, size_t len, size_t& pos, uint32_t count, uint8_t depth);
     bool parseListEntry(const uint8_t* buf, size_t len, size_t& pos,
                         bool& frameHasImport, double& frameImportKwh, bool& frameImportIntOnly,
                         bool& frameHasExport, double& frameExportKwh,

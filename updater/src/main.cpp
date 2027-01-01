@@ -36,7 +36,7 @@ static const char kRecoveryHtml[] PROGMEM =
 
 static void startRecoveryAp() {
     g_recoveryMode = true;
-    WiFi.mode(WIFI_AP);
+    WiFi.mode(WiFi.status() == WL_CONNECTED ? WIFI_AP_STA : WIFI_AP);
     WiFi.softAP("LumiWatt-Recovery", "lumiwatt1234");
     g_server.on("/", HTTP_GET, []() {
         g_server.send_P(200, "text/html", kRecoveryHtml);
@@ -55,13 +55,21 @@ static void startRecoveryAp() {
         []() {
             HTTPUpload& u = g_server.upload();
             if (u.status == UPLOAD_FILE_START) {
-                g_uploadOk = Update.begin((ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000, U_FLASH);
+                if (Update.isRunning()) {
+                    Update.end(false);
+                }
+                g_uploadOk = Update.begin(ESP.getFreeSketchSpace() & 0xFFFFF000, U_FLASH);
             } else if (u.status == UPLOAD_FILE_WRITE && g_uploadOk) {
-                if (Update.write(u.buf, u.currentSize) != u.currentSize) g_uploadOk = false;
+                if (Update.write(u.buf, u.currentSize) != u.currentSize) {
+                    Update.end(false);
+                    g_uploadOk = false;
+                }
             } else if (u.status == UPLOAD_FILE_END && g_uploadOk) {
                 g_uploadOk = Update.end(true);
             } else if (u.status == UPLOAD_FILE_ABORTED) {
-                Update.end(false);
+                if (Update.isRunning()) {
+                    Update.end(false);
+                }
                 g_uploadOk = false;
             }
         }
@@ -81,10 +89,12 @@ static bool performPendingOta() {
 
     std::unique_ptr<BearSSL::WiFiClientSecure> client(new BearSSL::WiFiClientSecure());
     if (!client) return false;
-    client->setBufferSizes(1024, 512);
+    client->setBufferSizes(16384, 512);
     client->setInsecure();
 
     HTTPClient http;
+    http.useHTTP10(true);
+    http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
     http.setTimeout(25000);
     if (!http.begin(*client, url)) return false;
     if (http.GET() != HTTP_CODE_OK) {
@@ -92,6 +102,9 @@ static bool performPendingOta() {
         return false;
     }
 
+    if (Update.isRunning()) {
+        Update.end(false);
+    }
     if (!Update.begin(cfg.otaPendingSize, U_FLASH)) {
         http.end();
         return false;
@@ -103,14 +116,24 @@ static bool performPendingOta() {
     WiFiClient* stream = http.getStreamPtr();
     uint8_t buf[512];
     uint32_t written = 0;
-    while (written < cfg.otaPendingSize && http.connected()) {
+    uint32_t lastDataMs = millis();
+    while (written < cfg.otaPendingSize && (http.connected() || stream->available() > 0)) {
         const size_t avail = stream->available();
         if (avail == 0) {
+            if ((millis() - lastDataMs) > 20000UL) {
+                break;
+            }
             delay(1);
             continue;
         }
-        const int n = stream->readBytes(buf, avail > sizeof(buf) ? sizeof(buf) : avail);
+        const uint32_t remaining = cfg.otaPendingSize - written;
+        size_t toRead = avail > sizeof(buf) ? sizeof(buf) : avail;
+        if (toRead > remaining) {
+            toRead = static_cast<size_t>(remaining);
+        }
+        const int n = stream->readBytes(buf, toRead);
         if (n <= 0) break;
+        lastDataMs = millis();
         br_sha256_update(&ctx, buf, static_cast<size_t>(n));
         if (Update.write(buf, static_cast<size_t>(n)) != static_cast<size_t>(n)) {
             Update.end(false);
@@ -157,6 +180,14 @@ void setup() {
 
     WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
+    if (cfg.wifiStaticIp) {
+        IPAddress ip(cfg.ip[0], cfg.ip[1], cfg.ip[2], cfg.ip[3]);
+        IPAddress gw(cfg.gateway[0], cfg.gateway[1], cfg.gateway[2], cfg.gateway[3]);
+        IPAddress sn(cfg.subnet[0], cfg.subnet[1], cfg.subnet[2], cfg.subnet[3]);
+        const bool dnsZero = (cfg.dns[0] == 0 && cfg.dns[1] == 0 && cfg.dns[2] == 0 && cfg.dns[3] == 0);
+        IPAddress dn = dnsZero ? gw : IPAddress(cfg.dns[0], cfg.dns[1], cfg.dns[2], cfg.dns[3]);
+        WiFi.config(ip, gw, sn, dn);
+    }
     WiFi.begin(cfg.wifiSsid, cfg.wifiPass);
     const uint32_t startMs = millis();
     while (WiFi.status() != WL_CONNECTED && (millis() - startMs) < 60000UL) {

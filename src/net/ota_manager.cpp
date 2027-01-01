@@ -57,10 +57,12 @@ ErrorCode OtaManager::checkManifest(const char* targetLang, uint32_t utcEpoch, u
     if (!client) {
         return ErrorCode::OtaHttpFailed;
     }
-    client->setBufferSizes(1024, 512);
+    client->setBufferSizes(16384, 512);
     client->setInsecure();
 
     HTTPClient http;
+    http.useHTTP10(true);
+    http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
     http.setTimeout(10000);
     if (!http.begin(*client, cfg.otaManifestUrl)) {
         logger_.log(LogLevel::Warn, LogModule::Ota, utcEpoch, uptimeSec, "ota.error.http_failed");
@@ -73,9 +75,18 @@ ErrorCode OtaManager::checkManifest(const char* targetLang, uint32_t utcEpoch, u
         return ErrorCode::OtaHttpFailed;
     }
 
-    JsonDocument doc;
-    const DeserializationError err = deserializeJson(doc, http.getStream());
+    const int contentLen = http.getSize();
+    if (contentLen > 4096) {
+        http.end();
+        logger_.log(LogLevel::Warn, LogModule::Ota, utcEpoch, uptimeSec, "ota.error.invalid_manifest");
+        return ErrorCode::OtaInvalidManifest;
+    }
+    String body = http.getString();
     http.end();
+    client.reset();
+
+    JsonDocument doc;
+    const DeserializationError err = deserializeJson(doc, body);
     if (err) {
         logger_.log(LogLevel::Warn, LogModule::Ota, utcEpoch, uptimeSec, "ota.error.invalid_manifest");
         return ErrorCode::OtaInvalidManifest;
@@ -125,10 +136,12 @@ ErrorCode OtaManager::streamHttpsToUpdate(const char* url, const char* expectedS
     if (!client) {
         return ErrorCode::OtaHttpFailed;
     }
-    client->setBufferSizes(1024, 512);
+    client->setBufferSizes(16384, 512);
     client->setInsecure();
 
     HTTPClient http;
+    http.useHTTP10(true);
+    http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
     http.setTimeout(20000);
     if (!http.begin(*client, url)) {
         return ErrorCode::OtaHttpFailed;
@@ -139,6 +152,9 @@ ErrorCode OtaManager::streamHttpsToUpdate(const char* url, const char* expectedS
         return ErrorCode::OtaHttpFailed;
     }
 
+    if (Update.isRunning()) {
+        Update.end(false);
+    }
     if (!Update.begin(expectedSize, U_FLASH)) {
         http.end();
         return ErrorCode::OtaTooLarge;
@@ -150,17 +166,26 @@ ErrorCode OtaManager::streamHttpsToUpdate(const char* url, const char* expectedS
     WiFiClient* stream = http.getStreamPtr();
     uint8_t buf[512];
     uint32_t written = 0;
-    while (written < expectedSize && http.connected()) {
+    uint32_t lastDataMs = millis();
+    while (written < expectedSize && (http.connected() || stream->available() > 0)) {
         const size_t avail = stream->available();
         if (avail == 0) {
+            if ((millis() - lastDataMs) > 20000UL) {
+                break;
+            }
             delay(1);
             continue;
         }
-        const size_t toRead = avail > sizeof(buf) ? sizeof(buf) : avail;
+        const uint32_t remaining = expectedSize - written;
+        size_t toRead = avail > sizeof(buf) ? sizeof(buf) : avail;
+        if (toRead > remaining) {
+            toRead = static_cast<size_t>(remaining);
+        }
         const int n = stream->readBytes(buf, toRead);
         if (n <= 0) {
             break;
         }
+        lastDataMs = millis();
         br_sha256_update(&ctx, buf, static_cast<size_t>(n));
         if (Update.write(buf, static_cast<size_t>(n)) != static_cast<size_t>(n)) {
             Update.end(false);
