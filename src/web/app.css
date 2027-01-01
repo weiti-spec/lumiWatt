@@ -138,22 +138,24 @@ body {
 .badge.import { color: var(--accent); border-color: var(--accent); }
 .badge.export { color: var(--export); border-color: var(--export); }
 
-.kpi { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.kpi-card { margin-bottom: 0; }
+.kpi { font-size: 1.85rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: .25rem; }
 .kpi small { font-size: .9rem; color: var(--muted); font-weight: 500; }
 
-.chart-wrap { position: relative; width: 100%; }
-canvas { width: 100%; display: block; }
-.chart-tip {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: .4rem;
-  padding: .25rem .5rem;
-  font-size: .78rem;
-  pointer-events: none;
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .6rem;
+  margin-top: .75rem;
+  font-size: .82rem;
+  color: var(--muted);
 }
+.hero-meta .muted { margin: 0; }
+.inline-select { width: auto; padding: .2rem .45rem; font-size: .82rem; }
+.custom-interval { margin-top: .4rem; }
 
 .alert { padding: .65rem .85rem; border-radius: .5rem; margin-bottom: 1rem; font-size: .9rem; border: 1px solid var(--border); }
 .alert.warn { border-color: var(--warn); color: var(--warn); }
@@ -207,6 +209,19 @@ input[type="text"], input[type="password"], input[type="number"], select, textar
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn.ghost { background: transparent; }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+
+.lock-screen { max-width: 400px; margin: 2rem auto; }
+.yaml-editor {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: .78rem;
+  line-height: 1.45;
+  white-space: pre;
+  overflow-x: auto;
+  min-height: 240px;
+}
+.ha-yaml-head { margin-top: .9rem; }
+.ha-yaml-actions { margin-top: .5rem; }
 
 .sticky-save { position: sticky; bottom: .75rem; display: flex; justify-content: flex-end; margin-bottom: 1rem; }
 .inline-form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }

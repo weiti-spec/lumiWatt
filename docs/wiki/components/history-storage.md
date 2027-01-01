@@ -1,17 +1,16 @@
 ---
 type: Component
-title: "24h-Verlauf (History-Storage)"
-description: 96 x 15-Minuten-Ringpuffer als flash-schonendes 2x4-KB-Append-Log mit stündlicher Sicherung.
-resource: ../../../src/core/history.h
-tags: [component, history, flash, ringbuffer, utc]
-status: stable
-generated: { by: antigravity/gemini, at: 2027-01-01T00:50:00Z }
+title: "24h-Verlauf (History-Storage, entfernt in v0.2.0)"
+description: "Veraltet: Der 24h-Verlauf wurde in v0.2.0 zugunsten einer reinen, schneller aktualisierten Live-Darstellung entfernt."
+tags: [component, history, flash, ringbuffer, deprecated]
+status: deprecated
+generated: { by: antigravity/gemini, at: 2027-01-01T21:40:00Z }
 sources:
-  - id: history-h
-    resource: ../../../src/core/history.h
-    title: HistoryStore Header
+  - id: storage-if
+    resource: ../../../src/core/storage_interface.h
+    title: Flash-Sektoradressen in storage_interface.h
     author: process:repo
-    last_modified: 2026-12-31T20:07:30Z
+    last_modified: 2027-01-01T21:40:00Z
   - id: concept-v3
     resource: ../../raw/concept/conzept_v.3.md
     title: LumiWatt Konzept v3
@@ -19,25 +18,19 @@ sources:
     last_modified: 2026-12-29T00:00:00Z
 ---
 
-# Datenstruktur & Ringpuffer
+# Status (Entfernt in v0.2.0)
 
-`HistoryStore` hält **96 Slots** à 15 Minuten (24 Stunden) mit `HISTORY_MAGIC = 0x4C574853` (`"LWHS"`) und `HISTORY_VERSION = 1`.[^history-h]
+> **Deprecated / Entfernt:** Ab LumiWatt **v0.2.0** gibt es keinen lokalen 24h-Verlauf mehr. Die Module `src/core/history.{h,cpp}`, die Route `GET /api/history` sowie die `<canvas>`-Verlaufsdiagramme wurden entfernt.
 
-| Feld | Typ | Bedeutung |
-| :--- | :--- | :--- |
-| `importWh` | `uint16_t` | Bezogene Energie im 15-min-Intervall (`0xFFFF` = `HISTORY_GAP`)[^history-h] |
-| `exportWh` | `uint16_t` | Eingespeiste Energie im 15-min-Intervall (`0xFFFF` = `HISTORY_GAP`)[^history-h] |
-| `avgPowerW` | `int16_t` | Durchschnittliche Wirkleistung in W (`-32768` = `HISTORY_POWER_GAP`)[^history-h] |
+## Gründe & neues Verhalten
 
-- Ein `HistorySlot` belegt exakt **6 Bytes** (`static_assert`).[^history-h]
-- Ein vollständiger `HistoryRecord` ist mit Padding auf exakt **640 Bytes** (`HISTORY_RECORD_SIZE`) ausgerichtet, sodass genau **6 Snapshots pro 4-KB-Sektor** (`HISTORY_RECORDS_PER_SECTOR = 6`) gespeichert werden.[^history-h]
+- **Reine Live-Darstellung:** Das Dashboard zeigt Momentanleistung (W), Bezug (`1.8.0`) und Einspeisung (`2.8.0`) als klare KPI-Werte ohne Verlaufsdiagramme ([Web-UI & REST-API](/components/web-ui-and-api.md)).
+- **Deutlich schnellere Aktualisierung:** Das Dashboard fragt `/api/status` standardmäßig **jede Sekunde** ab (wählbar `1 / 2 / 5 / 10 s`), und der Standard für das MQTT-Sendeintervall liegt bei **2 Sekunden** mit vorkonfigurierten Intervallen (`1, 2, 5, 10, 15, 30, 60, 300 s` oder benutzerdefiniert `1–3600 s`, siehe [MQTT & Home Assistant](/components/mqtt-and-home-assistant.md)).
+- **Keine periodischen Flash-Schreibzyklen:** Durch den Wegfall der stündlichen Sicherung werden im laufenden Betrieb keine Zählerdaten mehr in den Flash geschrieben. Die früheren Sektoren `0x0F9000–0x0FAFFF` (1 MB) bzw. `0x079000–0x07AFFF` (512 KB) bleiben im [Flash-Layout](/architecture/flash-layout.md) reserviert/ungenutzt, damit die Config-Sektoren bei OTA-Updates unverändert an ihrem festen Offset bleiben.[^storage-if]
 
-> **Abweichung zur Rohquelle (`conzept_v.3.md`):** Das Konzept schätzte die Snapshot-Größe grob auf `~608 Bytes`.[^concept-v3] Die tatsächliche Implementierung polstert `HistoryRecord` explizit auf **640 Bytes**, um eine exakte 6-Slot-Sektorausrichtung im [Flash-Layout](/architecture/flash-layout.md) sicherzustellen.[^history-h]
+# Historischer Stand (v0.1.x / Konzept v3)
 
-# Flash-Schonung & Zeitbasis
+Im ursprünglichen Konzept war ein 96 × 15-Minuten-Ringpuffer (2×4-KB-Append-Log, grob `~608 Bytes` geschätzt, in `v0.1.x` auf `640 Bytes` ausgerichtet) vorgesehen.[^concept-v3] Diese Beschreibung bleibt zur Nachvollziehbarkeit erhalten, entspricht aber ab `v0.2.0` nicht mehr der aktiven Firmware.
 
-- Die 2×4-KB-Sektoren werden als Append-Log betrieben (`shouldHourlyPersist()`): bei stündlicher Sicherung ergeben sich ca. 730 Löschzyklen pro Jahr.[^concept-v3][^history-h]
-- Mit gültigem NTP-Sync erfolgt das Bucketing nach UTC-Epoch (`lastBucketEpoch`), ohne Sync relativ über `uptimeSec`. Die externe Ausgabe erfolgt über [Web-UI & REST-API](/components/web-ui-and-api.md) gemäß [ADR-0001](/decisions/adr-0001-project-standards.md).
-
-[^history-h]: HistoryStore Header
+[^storage-if]: Flash-Sektoradressen in storage_interface.h
 [^concept-v3]: LumiWatt Konzept v3

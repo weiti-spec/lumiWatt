@@ -2,7 +2,6 @@
 #define LUMIWATT_NET_WEB_SERVER_H
 
 #include "core/config.h"
-#include "core/history.h"
 #include "core/ring_logger.h"
 #include "hal/ir_port.h"
 #include "hal/wifi_manager.h"
@@ -16,7 +15,7 @@ using ConfigChangedCallback = void (*)(const ConfigData& cfg);
 
 class WebServerApp {
 public:
-    WebServerApp(ConfigStore& config, HistoryStore& history, RingLogger& logger,
+    WebServerApp(ConfigStore& config, RingLogger& logger,
                  IrPort& ir, WifiManager& wifi, MqttHaClient& mqtt, OtaManager& ota);
 
     void begin();
@@ -31,14 +30,23 @@ private:
     void sendJsonError(int httpCode, ErrorCode code);
     uint32_t currentUtcEpoch() const;
 
+    bool isAuthorized() const;
+    bool requireAuth();
+    void issueAuthToken(char outToken[33]);
+    void revokeToken(const char* token);
+    void clearAuthTokens();
+
     void handleRoot();
+    void handleAuthStatus();
+    void handleAuthLogin();
+    void handleAuthLogout();
     void handleStatus();
-    void handleHistory();
     void handleLogs();
     void handleIrRaw();
     void handleWifiScan();
     void handleGetConfig();
     void handlePostConfig();
+    void handleHaConnect();
     void handlePinSend();
     void handleSystemTime();
     void handleOtaJson();
@@ -46,9 +54,12 @@ private:
     void handleSystemReset();
     void handleNotFound();
 
+    static constexpr size_t AUTH_MAX_TOKENS = 4;
+    static constexpr uint8_t AUTH_MAX_FAILS = 5;
+    static constexpr uint32_t AUTH_LOCKOUT_MS = 30000UL;
+
     ESP8266WebServer server_;
     ConfigStore& config_;
-    HistoryStore& history_;
     RingLogger& logger_;
     IrPort& ir_;
     WifiManager& wifi_;
@@ -59,6 +70,10 @@ private:
     bool uploadOk_;
     uint32_t fallbackEpoch_;
     uint32_t fallbackSetUptimeSec_;
+    char authTokens_[AUTH_MAX_TOKENS][33];
+    uint8_t authTokenNext_;
+    uint8_t authFailCount_;
+    uint32_t authLockUntilMs_;
 };
 
 } // namespace lumiwatt

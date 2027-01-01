@@ -40,6 +40,38 @@ bool isSupportedLang(const char* lang) {
            strcmp(lang, "it") == 0;
 }
 
+bool isValidWebPin(const char* pin) {
+    if (!pin) {
+        return false;
+    }
+    const size_t len = strnlen(pin, 13);
+    if (len < 4 || len > 12) {
+        return false;
+    }
+    for (size_t i = 0; i < len; ++i) {
+        if (pin[i] < '0' || pin[i] > '9') {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool constantTimeStrEquals(const char* a, const char* b) {
+    if (!a || !b) {
+        return false;
+    }
+    const size_t la = strlen(a);
+    const size_t lb = strlen(b);
+    const size_t maxLen = la > lb ? la : lb;
+    uint8_t diff = static_cast<uint8_t>(la != lb);
+    for (size_t i = 0; i < maxLen; ++i) {
+        const uint8_t ca = i < la ? static_cast<uint8_t>(a[i]) : 0;
+        const uint8_t cb = i < lb ? static_cast<uint8_t>(b[i]) : 0;
+        diff |= static_cast<uint8_t>(ca ^ cb);
+    }
+    return diff == 0;
+}
+
 void setDefaultConfig(ConfigData& cfg) {
     memset(&cfg, 0, sizeof(cfg));
 
@@ -73,7 +105,7 @@ void setDefaultConfig(ConfigData& cfg) {
     cfg.mqttUser[0] = '\0';
     cfg.mqttPass[0] = '\0';
     safeCopy(cfg.mqttBaseTopic, sizeof(cfg.mqttBaseTopic), "lumiwatt");
-    cfg.mqttIntervalSec = 10;
+    cfg.mqttIntervalSec = 2;
     cfg.mqttRetain = 1;
     cfg.mqttTlsEnabled = 0;
     cfg.mqttTlsInsecure = 0;
@@ -98,6 +130,9 @@ void setDefaultConfig(ConfigData& cfg) {
     cfg.otaPendingPath[0] = '\0';
     cfg.otaPendingSha256[0] = '\0';
     cfg.otaPendingSize = 0;
+
+    cfg.webPinEnabled = 0;
+    safeCopy(cfg.webPin, sizeof(cfg.webPin), DEFAULT_WEB_PIN);
 }
 
 ErrorCode validateConfig(const ConfigData& cfg) {
@@ -119,7 +154,8 @@ ErrorCode validateConfig(const ConfigData& cfg) {
         !isNulTerminated(cfg.otaManifestUrl, sizeof(cfg.otaManifestUrl)) ||
         !isNulTerminated(cfg.otaBaseUrl, sizeof(cfg.otaBaseUrl)) ||
         !isNulTerminated(cfg.otaPendingPath, sizeof(cfg.otaPendingPath)) ||
-        !isNulTerminated(cfg.otaPendingSha256, sizeof(cfg.otaPendingSha256))) {
+        !isNulTerminated(cfg.otaPendingSha256, sizeof(cfg.otaPendingSha256)) ||
+        !isNulTerminated(cfg.webPin, sizeof(cfg.webPin))) {
         return ErrorCode::InvalidArgument;
     }
 
@@ -153,6 +189,12 @@ ErrorCode validateConfig(const ConfigData& cfg) {
     }
     if (cfg.otaPending && (!isValidSha256Hex(cfg.otaPendingSha256) || cfg.otaPendingPath[0] == '\0')) {
         return ErrorCode::OtaInvalidManifest;
+    }
+    if (cfg.webPinEnabled > 1) {
+        return ErrorCode::InvalidArgument;
+    }
+    if (!isValidWebPin(cfg.webPin)) {
+        return ErrorCode::WebPinInvalid;
     }
     return ErrorCode::Ok;
 }
@@ -352,6 +394,7 @@ bool ConfigStore::handleQuickBootCounter() {
         config_.quickBootCount = 0;
         config_.wifiSsid[0] = '\0';
         config_.wifiPass[0] = '\0';
+        config_.webPinEnabled = 0;
         config_.factoryReset = 1;
         save();
         return true;

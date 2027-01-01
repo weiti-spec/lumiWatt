@@ -17,7 +17,6 @@ enum class LogModule : uint8_t {
     System = 0,
     Wifi,
     Meter,
-    History,
     Mqtt,
     Ota,
     Pin,

@@ -2,7 +2,7 @@
  * 0x000000 - 0x000FFF (  4 KB) : eboot bootloader
  * 0x001000 - 0x076FFF (472 KB) : Firmware (stops at 0x40277000)
  * 0x077000 - 0x078FFF (  8 KB) : Config-Storage (2x 4 KB Ping-Pong + CRC32)
- * 0x079000 - 0x07AFFF (  8 KB) : 24h-History-Storage (2x 4 KB Append-Log)
+ * 0x079000 - 0x07AFFF (  8 KB) : Reserved (unused, formerly 24h-History-Storage)
  * 0x07B000 - 0x07FFFF ( 20 KB) : ESP8266 SDK / RF calibration
  */
 

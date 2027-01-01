@@ -1,4 +1,5 @@
 #include <unity.h>
+#include <stddef.h>
 #include <string.h>
 #include <vector>
 
@@ -6,7 +7,6 @@
 #include "core/crc32.h"
 #include "core/d0_parser.h"
 #include "core/hardware.h"
-#include "core/history.h"
 #include "core/meter_profiles.h"
 #include "core/provisioning.h"
 #include "core/ring_logger.h"
@@ -254,6 +254,7 @@ void test_power_cycle_reset() {
     ConfigStore store(flash);
     store.load();
     strcpy(store.data().wifiSsid, "Home");
+    store.data().webPinEnabled = 1;
     store.save();
 
     for (int i = 0; i < 4; ++i) {
@@ -261,29 +262,93 @@ void test_power_cycle_reset() {
     }
     TEST_ASSERT_TRUE(store.handleQuickBootCounter());
     TEST_ASSERT_EQUAL_STRING("", store.data().wifiSsid);
+    TEST_ASSERT_EQUAL_UINT8(0, store.data().webPinEnabled);
     TEST_ASSERT_EQUAL_UINT8(0, store.data().quickBootCount);
 }
 
-void test_history_buckets_and_append_rollover() {
-    MockFlash flash;
-    HistoryStore hist(flash);
-    hist.load();
+void test_web_pin_validation_and_constant_time() {
+    ConfigData cfg;
+    setDefaultConfig(cfg);
+    TEST_ASSERT_EQUAL_UINT8(0, cfg.webPinEnabled);
+    TEST_ASSERT_EQUAL_STRING("123456", cfg.webPin);
 
-    const uint32_t t0 = 1798574400UL; // aligned UTC bucket
-    hist.recordReading(t0, 10, true, 100.0, true, 10.0, true, 200.0);
-    hist.recordReading(t0 + 300, 310, true, 100.25, true, 10.05, true, 400.0);
-    TEST_ASSERT_EQUAL_UINT16(250, hist.slots()[HISTORY_SLOTS - 1].importWh);
-    TEST_ASSERT_EQUAL_UINT16(50, hist.slots()[HISTORY_SLOTS - 1].exportWh);
-    TEST_ASSERT_EQUAL_INT16(300, hist.slots()[HISTORY_SLOTS - 1].avgPowerW);
-
-    // Roll over 15 saves across 2x4KB sectors (6 records per sector)
-    for (int i = 0; i < 15; ++i) {
-        TEST_ASSERT_TRUE(hist.save());
+    const char* validPins[] = {"1234", "123456", "000000000000"};
+    for (const char* p : validPins) {
+        TEST_ASSERT_TRUE(isValidWebPin(p));
+        strcpy(cfg.webPin, p);
+        TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::Ok), static_cast<int>(validateConfig(cfg)));
     }
-    HistoryStore reload(flash);
+
+    const char* invalidPins[] = {"", "123", "12a456"};
+    for (const char* p : invalidPins) {
+        TEST_ASSERT_FALSE(isValidWebPin(p));
+        strcpy(cfg.webPin, p);
+        TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::WebPinInvalid), static_cast<int>(validateConfig(cfg)));
+    }
+    TEST_ASSERT_FALSE(isValidWebPin("1234567890123"));
+    // Non-NUL-terminated webPin buffer must be rejected as InvalidArgument
+    memset(cfg.webPin, '1', sizeof(cfg.webPin));
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::InvalidArgument), static_cast<int>(validateConfig(cfg)));
+
+    TEST_ASSERT_TRUE(constantTimeStrEquals("123456", "123456"));
+    TEST_ASSERT_FALSE(constantTimeStrEquals("123456", "123457"));
+    TEST_ASSERT_FALSE(constantTimeStrEquals("1234", "123456"));
+    TEST_ASSERT_TRUE(constantTimeStrEquals("", ""));
+    TEST_ASSERT_FALSE(constantTimeStrEquals(nullptr, "123456"));
+    TEST_ASSERT_FALSE(constantTimeStrEquals("123456", nullptr));
+}
+
+void test_config_v1_to_v2_migration() {
+    MockFlash flash;
+    const size_t v1PayloadSize = offsetof(ConfigData, webPinEnabled);
+    ConfigData v1Data;
+    setDefaultConfig(v1Data);
+    strcpy(v1Data.deviceName, "OldV1Meter");
+    strcpy(v1Data.wifiSsid, "LegacyWiFi");
+    v1Data.mqttIntervalSec = 5;
+
+    std::vector<uint8_t> raw(sizeof(ConfigRecordHeader) + v1PayloadSize + sizeof(uint32_t), 0);
+    ConfigRecordHeader hdr{};
+    hdr.magic = CONFIG_MAGIC;
+    hdr.schemaVersion = 1;
+    hdr.payloadSize = static_cast<uint16_t>(v1PayloadSize);
+    hdr.revision = 7;
+    memcpy(raw.data(), &hdr, sizeof(hdr));
+    memcpy(raw.data() + sizeof(hdr), &v1Data, v1PayloadSize);
+    const uint32_t crc = crc32Calc(raw.data(), sizeof(hdr) + v1PayloadSize);
+    memcpy(raw.data() + sizeof(hdr) + v1PayloadSize, &crc, sizeof(crc));
+
+    TEST_ASSERT_TRUE(flash.eraseSector(FLASH_CONFIG_SECTOR_0));
+    TEST_ASSERT_TRUE(flash.write(FLASH_CONFIG_SECTOR_0, raw.data(), raw.size()));
+
+    ConfigStore migrated(flash);
+    TEST_ASSERT_TRUE(migrated.load());
+    TEST_ASSERT_EQUAL_STRING("OldV1Meter", migrated.data().deviceName);
+    TEST_ASSERT_EQUAL_STRING("LegacyWiFi", migrated.data().wifiSsid);
+    TEST_ASSERT_EQUAL_UINT16(5U, migrated.data().mqttIntervalSec);
+    TEST_ASSERT_EQUAL_UINT8(0, migrated.data().webPinEnabled);
+    TEST_ASSERT_EQUAL_STRING("123456", migrated.data().webPin);
+
+    // Reload migrated v2 record cleanly
+    ConfigStore reload(flash);
     TEST_ASSERT_TRUE(reload.load());
-    TEST_ASSERT_EQUAL_UINT32(15, reload.sequence());
-    TEST_ASSERT_EQUAL_UINT16(250, reload.slots()[HISTORY_SLOTS - 1].importWh);
+    TEST_ASSERT_FALSE(reload.wasMigrated());
+    TEST_ASSERT_EQUAL_STRING("OldV1Meter", reload.data().deviceName);
+    TEST_ASSERT_EQUAL_STRING("123456", reload.data().webPin);
+}
+
+void test_mqtt_interval_validation() {
+    ConfigData cfg;
+    setDefaultConfig(cfg);
+    const uint16_t validIntervals[] = {1, 2, 5, 10, 15, 30, 60, 300, 3600};
+    for (uint16_t sec : validIntervals) {
+        cfg.mqttIntervalSec = sec;
+        TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::Ok), static_cast<int>(validateConfig(cfg)));
+    }
+    cfg.mqttIntervalSec = 0;
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::InvalidArgument), static_cast<int>(validateConfig(cfg)));
+    cfg.mqttIntervalSec = 3601;
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::InvalidArgument), static_cast<int>(validateConfig(cfg)));
 }
 
 void test_ring_logger() {
@@ -303,10 +368,8 @@ void test_flash_layout_and_hardware_defaults() {
 #if LUMIWATT_FLASH_512K
     TEST_ASSERT_EQUAL_HEX32(0x077000UL, FLASH_CONFIG_SECTOR_0);
     TEST_ASSERT_EQUAL_HEX32(0x078000UL, FLASH_CONFIG_SECTOR_1);
-    TEST_ASSERT_EQUAL_HEX32(0x079000UL, FLASH_HISTORY_SECTOR_0);
-    TEST_ASSERT_EQUAL_HEX32(0x07A000UL, FLASH_HISTORY_SECTOR_1);
     TEST_ASSERT_EQUAL_HEX32(0x077000UL, FLASH_USER_DATA_START);
-    TEST_ASSERT_EQUAL_HEX32(0x07B000UL, FLASH_USER_DATA_END);
+    TEST_ASSERT_EQUAL_HEX32(0x079000UL, FLASH_USER_DATA_END);
     TEST_ASSERT_EQUAL_INT(0, LUMIWATT_ENABLE_TLS);
     TEST_ASSERT_EQUAL_INT(0, LUMIWATT_ENABLE_OTA);
     TEST_ASSERT_EQUAL_UINT16(512U, LUMIWATT_FLASH_SIZE_KB);
@@ -314,15 +377,16 @@ void test_flash_layout_and_hardware_defaults() {
 #else
     TEST_ASSERT_EQUAL_HEX32(0x0F7000UL, FLASH_CONFIG_SECTOR_0);
     TEST_ASSERT_EQUAL_HEX32(0x0F8000UL, FLASH_CONFIG_SECTOR_1);
-    TEST_ASSERT_EQUAL_HEX32(0x0F9000UL, FLASH_HISTORY_SECTOR_0);
-    TEST_ASSERT_EQUAL_HEX32(0x0FA000UL, FLASH_HISTORY_SECTOR_1);
     TEST_ASSERT_EQUAL_HEX32(0x0F7000UL, FLASH_USER_DATA_START);
-    TEST_ASSERT_EQUAL_HEX32(0x0FB000UL, FLASH_USER_DATA_END);
+    TEST_ASSERT_EQUAL_HEX32(0x0F9000UL, FLASH_USER_DATA_END);
     TEST_ASSERT_EQUAL_INT(1, LUMIWATT_ENABLE_TLS);
     TEST_ASSERT_EQUAL_INT(1, LUMIWATT_ENABLE_OTA);
     TEST_ASSERT_EQUAL_UINT16(1024U, LUMIWATT_FLASH_SIZE_KB);
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(OtaMode::Notify), cfg.otaMode);
 #endif
+    TEST_ASSERT_EQUAL_UINT16(2U, cfg.mqttIntervalSec);
+    TEST_ASSERT_EQUAL_UINT8(0, cfg.webPinEnabled);
+    TEST_ASSERT_EQUAL_STRING("123456", cfg.webPin);
     TEST_ASSERT_EQUAL_STRING("mqtt.error.tls_unsupported", errorKey(ErrorCode::TlsUnsupported));
     TEST_ASSERT_EQUAL_STRING("ota.error.unsupported", errorKey(ErrorCode::OtaUnsupported));
 }
@@ -340,7 +404,9 @@ int main() {
     RUN_TEST(test_config_pingpong_and_powerloss);
     RUN_TEST(test_config_provisioning_priority_and_factory_reset);
     RUN_TEST(test_power_cycle_reset);
-    RUN_TEST(test_history_buckets_and_append_rollover);
+    RUN_TEST(test_web_pin_validation_and_constant_time);
+    RUN_TEST(test_config_v1_to_v2_migration);
+    RUN_TEST(test_mqtt_interval_validation);
     RUN_TEST(test_ring_logger);
     return UNITY_END();
 }

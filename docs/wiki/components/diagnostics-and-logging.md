@@ -30,7 +30,7 @@ Da `UART0` für den [IR-Lese-Schreib-Kopf](/hardware/ir-read-write-head.md) bele
 
 - **Kapazität:** `LOG_RING_CAPACITY = 48` Einträge[^logger-h]
 - **Nachrichtenlänge:** max. `LOG_MSG_MAX_LEN = 48` Bytes (inkl. Nullterminator)[^logger-h]
-- **Struktur pro `LogEntry`:** `utcEpoch` (`0` bei fehlendem Sync), `uptimeSec`, `LogLevel` (`Error`, `Warn`, `Info`, `Debug`), `LogModule` (`System`, `Wifi`, `Meter`, `History`, `Mqtt`, `Ota`, `Pin`, `Web`), `msg[48]`.[^logger-h]
+- **Struktur pro `LogEntry`:** `utcEpoch` (`0` bei fehlendem Sync), `uptimeSec`, `LogLevel` (`Error`, `Warn`, `Info`, `Debug`), `LogModule` (`System`, `Wifi`, `Meter`, `Mqtt`, `Ota`, `Pin`, `Web`), `msg[48]`.[^logger-h]
 - **Sink-Interface:** Über `setSink()` wird optional der `SyslogClient` (UDP-Weiterleitung an lokale Log-Server) angebunden.[^logger-h][^concept-v3]
 
 > **Abweichung zur Rohquelle (`conzept_v.3.md`):** Das Konzept nannte `~50` Einträge;[^concept-v3] die Implementierung legt exakt **`48` Einträge** fest.[^logger-h]

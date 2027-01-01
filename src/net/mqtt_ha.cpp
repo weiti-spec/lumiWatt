@@ -23,6 +23,7 @@ MqttHaClient::MqttHaClient(RingLogger& logger)
       lastReconnectMs_(0),
       lastPublishMs_(0) {
     mqtt_.setBufferSize(768);
+    mqtt_.setSocketTimeout(3);
 }
 
 MqttHaClient::~MqttHaClient() {
@@ -91,6 +92,11 @@ bool MqttHaClient::ensureClient(const ConfigData& cfg) {
 #else
     return false;
 #endif
+}
+
+void MqttHaClient::getNodeId(char* out, size_t outSize) const {
+    ConfigData dummy{};
+    buildNodeId(dummy, out, outSize);
 }
 
 void MqttHaClient::buildNodeId(const ConfigData& cfg, char* out, size_t outSize) const {
@@ -202,6 +208,53 @@ bool MqttHaClient::isConnected() {
     return mqtt_.connected();
 }
 
+bool MqttHaClient::attemptConnect(const ConfigData& cfg, uint32_t utcEpoch, uint32_t uptimeSec) {
+    if (!ensureClient(cfg)) {
+        const char* err = (cfg.mqttTlsEnabled && !LUMIWATT_ENABLE_TLS)
+            ? errorKey(ErrorCode::TlsUnsupported)
+            : errorKey(ErrorCode::MqttConnectFailed);
+        logger_.log(LogLevel::Error, LogModule::Mqtt, utcEpoch, uptimeSec, err);
+        return false;
+    }
+    mqtt_.setServer(cfg.mqttHost, cfg.mqttPort);
+    yield();
+
+    char nodeId[24];
+    buildNodeId(cfg, nodeId, sizeof(nodeId));
+    char lwtTopic[96];
+    snprintf(lwtTopic, sizeof(lwtTopic), "%s/status", cfg.mqttBaseTopic);
+
+    const bool hasUser = cfg.mqttUser[0] != '\0';
+    const bool ok = hasUser
+        ? mqtt_.connect(nodeId, cfg.mqttUser, cfg.mqttPass, lwtTopic, 0, true, "offline")
+        : mqtt_.connect(nodeId, lwtTopic, 0, true, "offline");
+    if (ok) {
+        mqtt_.publish(lwtTopic, "online", true);
+        discoveryPublished_ = false;
+        publishHaDiscovery(cfg);
+        logger_.log(LogLevel::Info, LogModule::Mqtt, utcEpoch, uptimeSec, "mqtt.connected");
+        return true;
+    }
+    logger_.log(LogLevel::Warn, LogModule::Mqtt, utcEpoch, uptimeSec, "mqtt.error.connect_failed");
+    return false;
+}
+
+bool MqttHaClient::connectNow(const ConfigData& cfg, const MeterReading& reading,
+                              uint32_t nowMs, uint32_t utcEpoch, uint32_t uptimeSec, int32_t rssi) {
+    reconfigure(cfg);
+    if (!cfg.mqttEnabled || cfg.mqttHost[0] == '\0' || WiFi.status() != WL_CONNECTED) {
+        return false;
+    }
+    lastReconnectMs_ = nowMs;
+    if (!attemptConnect(cfg, utcEpoch, uptimeSec)) {
+        return false;
+    }
+    publishState(cfg, reading, utcEpoch, uptimeSec, rssi);
+    lastPublishMs_ = nowMs;
+    mqtt_.loop();
+    return true;
+}
+
 void MqttHaClient::loop(const ConfigData& cfg, const MeterReading& reading,
                         uint32_t nowMs, uint32_t utcEpoch, uint32_t uptimeSec, int32_t rssi) {
     if (!cfg.mqttEnabled || cfg.mqttHost[0] == '\0' || WiFi.status() != WL_CONNECTED) {
@@ -216,32 +269,7 @@ void MqttHaClient::loop(const ConfigData& cfg, const MeterReading& reading,
             return;
         }
         lastReconnectMs_ = nowMs;
-        if (!ensureClient(cfg)) {
-            const char* err = (cfg.mqttTlsEnabled && !LUMIWATT_ENABLE_TLS)
-                ? errorKey(ErrorCode::TlsUnsupported)
-                : errorKey(ErrorCode::MqttConnectFailed);
-            logger_.log(LogLevel::Error, LogModule::Mqtt, utcEpoch, uptimeSec, err);
-            return;
-        }
-        mqtt_.setServer(cfg.mqttHost, cfg.mqttPort);
-
-        char nodeId[24];
-        buildNodeId(cfg, nodeId, sizeof(nodeId));
-        char lwtTopic[96];
-        snprintf(lwtTopic, sizeof(lwtTopic), "%s/status", cfg.mqttBaseTopic);
-
-        const bool hasUser = cfg.mqttUser[0] != '\0';
-        const bool ok = hasUser
-            ? mqtt_.connect(nodeId, cfg.mqttUser, cfg.mqttPass, lwtTopic, 0, true, "offline")
-            : mqtt_.connect(nodeId, lwtTopic, 0, true, "offline");
-        if (ok) {
-            mqtt_.publish(lwtTopic, "online", true);
-            discoveryPublished_ = false;
-            publishHaDiscovery(cfg);
-            logger_.log(LogLevel::Info, LogModule::Mqtt, utcEpoch, uptimeSec, "mqtt.connected");
-        } else {
-            logger_.log(LogLevel::Warn, LogModule::Mqtt, utcEpoch, uptimeSec, "mqtt.error.connect_failed");
-        }
+        attemptConnect(cfg, utcEpoch, uptimeSec);
         return;
     }
 

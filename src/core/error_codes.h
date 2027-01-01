@@ -27,7 +27,11 @@ enum class ErrorCode : uint8_t {
     PinBusy,
     MqttConnectFailed,
     TlsUnsupported,
-    FactoryResetConfirmRequired
+    FactoryResetConfirmRequired,
+    AuthUnauthorized,
+    AuthInvalidPin,
+    AuthLocked,
+    WebPinInvalid
 };
 
 constexpr const char* errorKey(ErrorCode code) {
@@ -54,6 +58,10 @@ constexpr const char* errorKey(ErrorCode code) {
         case ErrorCode::MqttConnectFailed:           return "mqtt.error.connect_failed";
         case ErrorCode::TlsUnsupported:              return "mqtt.error.tls_unsupported";
         case ErrorCode::FactoryResetConfirmRequired: return "reset.error.confirm_required";
+        case ErrorCode::AuthUnauthorized:            return "auth.error.unauthorized";
+        case ErrorCode::AuthInvalidPin:              return "auth.error.invalid_pin";
+        case ErrorCode::AuthLocked:                  return "auth.error.locked";
+        case ErrorCode::WebPinInvalid:               return "auth.error.web_pin_invalid";
     }
     return "error.unknown";
 }

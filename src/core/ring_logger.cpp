@@ -19,7 +19,6 @@ const char* logModuleName(LogModule module) {
         case LogModule::System:  return "SYS";
         case LogModule::Wifi:    return "WIFI";
         case LogModule::Meter:   return "METER";
-        case LogModule::History: return "HIST";
         case LogModule::Mqtt:    return "MQTT";
         case LogModule::Ota:     return "OTA";
         case LogModule::Pin:     return "PIN";

@@ -17,11 +17,29 @@
       <button type="button" class="tab active" data-tab="dashboard" data-i18n="nav.dashboard"></button>
       <button type="button" class="tab" data-tab="logs" data-i18n="nav.logs"></button>
       <button type="button" class="tab" data-tab="settings" data-i18n="nav.settings"></button>
+      <button type="button" class="tab" id="btn-lock" hidden data-i18n="nav.lock"></button>
     </nav>
   </header>
 
   <main class="container">
     <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- LOCK SCREEN -->
+    <section id="lock-screen" class="lock-screen" hidden>
+      <article class="card">
+        <h2 data-i18n="auth.lock.title"></h2>
+        <p class="muted" data-i18n="auth.lock.desc"></p>
+        <form id="lock-form" novalidate>
+          <div class="field">
+            <label for="lock-pin-input" data-i18n="auth.lock.pin"></label>
+            <input id="lock-pin-input" type="password" inputmode="numeric" maxlength="12" pattern="[0-9]{4,12}" required autocomplete="one-time-code" data-error="err-lockPin">
+            <div id="err-lockPin" class="error-msg" data-i18n="validation.web_pin"></div>
+          </div>
+          <p id="lock-error" class="alert warn" hidden></p>
+          <button type="submit" class="btn primary" data-i18n="auth.lock.unlock"></button>
+        </form>
+      </article>
+    </section>
 
     <!-- DASHBOARD -->
     <section id="view-dashboard" class="view active">
@@ -57,35 +75,29 @@
           <span class="hero-unit">W</span>
         </div>
         <span id="live-power-dir" class="badge">—</span>
-      </article>
-
-      <article class="card">
-        <div class="card-head">
-          <div>
-            <span class="label" data-i18n="dashboard.import_total"></span>
-            <div class="kpi"><span id="total-import">—</span> <small>kWh</small></div>
-          </div>
-          <span class="muted" data-i18n="dashboard.chart_24h"></span>
-        </div>
-        <div class="chart-wrap">
-          <canvas id="chart-import" height="170"></canvas>
-          <div id="tip-import" class="chart-tip" hidden></div>
+        <div class="hero-meta">
+          <span id="live-updated" class="muted">—</span>
+          <label for="ui-refresh-sec" data-i18n="dashboard.live_refresh"></label>
+          <select id="ui-refresh-sec" class="inline-select">
+            <option value="1" selected>1 s</option>
+            <option value="2">2 s</option>
+            <option value="5">5 s</option>
+            <option value="10">10 s</option>
+          </select>
         </div>
       </article>
 
-      <article class="card" id="export-card">
-        <div class="card-head">
-          <div>
-            <span class="label" data-i18n="dashboard.export_total"></span>
-            <div class="kpi"><span id="total-export">—</span> <small>kWh</small></div>
-          </div>
-          <button type="button" class="btn small ghost" id="toggle-export" data-i18n="dashboard.chart_toggle_export"></button>
-        </div>
-        <div id="export-chart-body" class="chart-wrap">
-          <canvas id="chart-export" height="170"></canvas>
-          <div id="tip-export" class="chart-tip" hidden></div>
-        </div>
-      </article>
+      <div class="kpi-grid">
+        <article class="card kpi-card">
+          <span class="label" data-i18n="dashboard.import_total"></span>
+          <div class="kpi"><span id="total-import">—</span> <small>kWh</small></div>
+        </article>
+
+        <article class="card kpi-card" id="export-card">
+          <span class="label" data-i18n="dashboard.export_total"></span>
+          <div class="kpi"><span id="total-export">—</span> <small>kWh</small></div>
+        </article>
+      </div>
     </section>
 
     <!-- LOGS & DIAGNOSTICS -->
@@ -128,6 +140,20 @@
             <label for="cfg-deviceName" data-i18n="settings.identity.name"></label>
             <input id="cfg-deviceName" type="text" maxlength="32" required data-error="err-deviceName">
             <div id="err-deviceName" class="error-msg" data-i18n="validation.required"></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2 data-i18n="settings.web_pin.title"></h2>
+          <label class="check"><input id="cfg-webPinEnabled" type="checkbox"> <span data-i18n="settings.web_pin.enabled"></span></label>
+          <div id="web-pin-fields" hidden>
+            <div class="field">
+              <label for="cfg-webPin" data-i18n="settings.web_pin.input"></label>
+              <span class="hint" data-i18n="settings.web_pin.hint"></span>
+              <input id="cfg-webPin" type="password" inputmode="numeric" maxlength="12" pattern="([0-9]{4,12})?" autocomplete="new-password" data-error="err-webPin">
+              <div id="err-webPin" class="error-msg" data-i18n="validation.web_pin"></div>
+            </div>
+            <p id="web-pin-default-note" class="hint" hidden data-i18n="settings.web_pin.default_note"></p>
           </div>
         </article>
 
@@ -207,7 +233,25 @@
             <div class="field"><label for="cfg-mqttUser" data-i18n="settings.mqtt.user"></label><input id="cfg-mqttUser" type="text" maxlength="32"></div>
             <div class="field"><label for="cfg-mqttPass" data-i18n="settings.mqtt.pass"></label><input id="cfg-mqttPass" type="password" maxlength="64" autocomplete="new-password"></div>
             <div class="field"><label for="cfg-mqttBaseTopic" data-i18n="settings.mqtt.base_topic"></label><input id="cfg-mqttBaseTopic" type="text" maxlength="48"></div>
-            <div class="field"><label for="cfg-mqttIntervalSec" data-i18n="settings.mqtt.interval"></label><input id="cfg-mqttIntervalSec" type="number" min="1" max="3600"></div>
+            <div class="field">
+              <label for="cfg-mqttIntervalPreset" data-i18n="settings.mqtt.interval"></label>
+              <select id="cfg-mqttIntervalPreset">
+                <option value="1" data-i18n="settings.mqtt.interval_1s"></option>
+                <option value="2" data-i18n="settings.mqtt.interval_2s"></option>
+                <option value="5" data-i18n="settings.mqtt.interval_5s"></option>
+                <option value="10" data-i18n="settings.mqtt.interval_10s"></option>
+                <option value="15" data-i18n="settings.mqtt.interval_15s"></option>
+                <option value="30" data-i18n="settings.mqtt.interval_30s"></option>
+                <option value="60" data-i18n="settings.mqtt.interval_60s"></option>
+                <option value="300" data-i18n="settings.mqtt.interval_300s"></option>
+                <option value="custom" data-i18n="settings.mqtt.interval_custom"></option>
+              </select>
+              <div id="mqtt-interval-custom-wrap" class="custom-interval" hidden>
+                <input id="cfg-mqttIntervalSec" type="number" min="1" max="3600" required data-error="err-mqttIntervalSec">
+                <div id="err-mqttIntervalSec" class="error-msg" data-i18n="validation.mqtt_interval"></div>
+              </div>
+              <span class="hint" data-i18n="settings.mqtt.interval_hint"></span>
+            </div>
           </div>
           <label class="check"><input id="cfg-mqttRetain" type="checkbox"> <span data-i18n="settings.mqtt.retain"></span></label>
           <label class="check"><input id="cfg-haDiscoveryEnabled" type="checkbox"> <span data-i18n="settings.mqtt.ha_enabled"></span></label>
@@ -218,6 +262,33 @@
             <label class="check"><input id="cfg-mqttTlsInsecure" type="checkbox"> <span data-i18n="settings.mqtt.tls_insecure"></span></label>
             <div class="field"><label for="cfg-mqttTlsFingerprint" data-i18n="settings.mqtt.tls_fingerprint"></label><input id="cfg-mqttTlsFingerprint" type="text" maxlength="64"></div>
             <div class="field"><label for="cfg-mqttCaCert" data-i18n="settings.mqtt.tls_ca"></label><textarea id="cfg-mqttCaCert" rows="4" maxlength="1535"></textarea></div>
+          </div>
+        </article>
+
+        <article class="card" id="ha-editor-card">
+          <div class="card-head">
+            <h2 data-i18n="settings.ha.title"></h2>
+            <span id="ha-status-badge" class="badge">—</span>
+          </div>
+          <p class="muted" data-i18n="settings.ha.connect_hint"></p>
+          <div class="btn-row">
+            <button type="button" class="btn primary" id="btn-ha-connect" data-i18n="settings.ha.connect_btn"></button>
+            <a class="btn" id="btn-ha-open" href="https://my.home-assistant.io/redirect/config_flow_start/?domain=mqtt" target="_blank" rel="noopener noreferrer" data-i18n="settings.ha.open_ha"></a>
+          </div>
+          <p id="ha-connect-msg" class="muted"></p>
+          <div class="field ha-yaml-head">
+            <label for="ha-yaml-mode" data-i18n="settings.ha.yaml_title"></label>
+            <select id="ha-yaml-mode">
+              <option value="mqtt" data-i18n="settings.ha.yaml_mode_mqtt"></option>
+              <option value="rest" data-i18n="settings.ha.yaml_mode_rest"></option>
+            </select>
+          </div>
+          <p id="ha-yaml-rest-pin-warn" class="alert warn" hidden data-i18n="settings.ha.yaml_rest_pin_warn"></p>
+          <textarea id="ha-yaml-editor" class="yaml-editor" rows="16" spellcheck="false" aria-label="Home Assistant YAML"></textarea>
+          <div class="btn-row ha-yaml-actions">
+            <button type="button" class="btn small" id="btn-ha-yaml-copy" data-i18n="common.copy"></button>
+            <button type="button" class="btn small" id="btn-ha-yaml-download" data-i18n="settings.ha.yaml_download"></button>
+            <button type="button" class="btn small ghost" id="btn-ha-yaml-regen" data-i18n="settings.ha.yaml_regen"></button>
           </div>
         </article>
 

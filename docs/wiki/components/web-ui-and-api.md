@@ -1,11 +1,11 @@
 ---
 type: API
 title: "Web-UI & REST-API"
-description: Zero-Graphics-SPA mit browserseitigem HTML5-Canvas, 5-Sprachen-Builds und REST-Endpunkten.
+description: Zero-Graphics-SPA für reine Live-Werte (ohne Verlaufsdiagramme), 5-Sprachen-Builds und REST-Endpunkte.
 resource: ../../../src/net/web_server.cpp
 tags: [api, web-ui, rest, i18n, spa, captive-portal]
 status: stable
-generated: { by: antigravity/gemini, at: 2027-01-01T00:50:00Z }
+generated: { by: antigravity/gemini, at: 2027-01-01T21:55:00Z }
 sources:
   - id: web-cpp
     resource: ../../../src/net/web_server.cpp
@@ -22,7 +22,11 @@ sources:
 # Zero-Graphics-Weboberfläche
 
 - Statische, gzip-komprimierte SPA aus `src/web/` (`index.html`, `app.js`, `app.css`), per `scripts/build_web.py` in `src/web/generated/web_assets.h` eingebettet und mit `ETag` (`If-None-Match` → `304`) ausgeliefert.[^web-cpp]
-- Der ESP erzeugt keinerlei Grafiken oder SVGs; alle 24h-Diagramme werden clientseitig per HTML5 `<canvas>` gezeichnet.[^concept-v3]
+- Der ESP erzeugt keinerlei Grafiken oder SVGs; seit `v0.2.0` verzichtet das Dashboard vollständig auf Verlaufsdiagramme/`<canvas>` und stellt nur aktuelle Live-Werte dar (Momentanleistung, Bezug `1.8.0`, Einspeisung `2.8.0`).[^web-cpp]
+- **Schnelle Live-Aktualisierung:** Sequentielles Polling von `GET /api/status` standardmäßig jede **1 s** (umschaltbar zwischen `1 / 2 / 5 / 10 s`, gespeichert in `localStorage`, pausiert bei inaktivem Tab über `visibilitychange`).[^web-cpp]
+- **Konfigurierbares MQTT-Sendeintervall:** Vorauswahl (`1, 2, 5, 10, 15, 30, 60, 300 s`) sowie benutzerdefiniert `1–3600 s` (siehe [MQTT & Home Assistant](/components/mqtt-and-home-assistant.md)).[^web-cpp]
+- **Optionaler Web-UI-PIN-Schutz:** Bei aktivierter Web-PIN (`webPinEnabled = 1`, Standard `0` / aus, Standard-PIN `123456`) schützen serverseitige Session-Tokens (`X-LumiWatt-Token`) sämtliche geschützten `/api/*`-Endpunkte inkl. OTA-Upload. Nach 5 Fehlversuchen greift eine 30-Sekunden-Sperre (`HTTP 429`, `auth.error.locked`).[^web-cpp]
+- **Home Assistant 1-Klick-Verbindung & YAML-Editor:** In den Einstellungen erzeugt ein editierbarer YAML-Editor automatisch passende `configuration.yaml`-Snippets (MQTT oder REST, inkl. Kopieren/`.yaml`-Download), und ein Button verbindet per `POST /api/ha/connect` direkt mit Home Assistant.[^web-cpp]
 - **Mehrsprachigkeit:** Alle fünf Sprachpakete (`de, en, fr, es, it`) werden vollständig gepflegt (geprüft durch [i18n-Vollständigkeit](/computations/i18n-completeness.md)); jeder Build bettet genau eine Sprache (`-DLUMIWATT_LANG`) ein. Fehler werden ausschließlich als sprachneutrale `errorKey`-Strings geliefert (`{"ok":false,"errorKey":"..."}`).[^web-cpp]
 
 # REST-API-Endpunkte (`src/net/web_server.cpp`)
@@ -30,19 +34,22 @@ sources:
 | Methode & Pfad | Zweck |
 | :--- | :--- |
 | `GET /` | SPA mit `ETag`-Caching ausliefern[^web-cpp] |
-| `GET /api/status` | Gerätename, `lang`, UTC-ISO-8601-Zeitstempel (`null` + `uptimeSec` ohne Sync), Live-Werte, Status[^web-cpp][^concept-v3] |
-| `GET /api/history` | 24h-Verlauf (96 × 15 min) aus [History-Storage](/components/history-storage.md)[^web-cpp] |
+| `GET /api/auth/status` | Öffentlicher Sperr-/Auth-Status (`pinEnabled`, `authenticated`, `deviceName`)[^web-cpp] |
+| `POST /api/auth/login` | Web-PIN prüfen (konstante Zeit, Lockout) und Session-Token ausstellen[^web-cpp] |
+| `POST /api/auth/logout` | Session-Token widerrufen[^web-cpp] |
+| `GET /api/status` | Gerätename, `nodeId`, `webPinEnabled`, `lang`, UTC-ISO-8601-Zeitstempel (`null` + `uptimeSec` ohne Sync), Live-Werte, `mqtt.intervalSec`, `mqtt.discoveryPublished`, Status[^web-cpp][^concept-v3] |
 | `GET /api/logs` | RAM-Ringpuffer-Logs und Reboot-Grund aus [Diagnose & Logging](/components/diagnostics-and-logging.md)[^web-cpp] |
 | `GET /api/debug/ir-raw` | 5-Sekunden-IR-Raw-Capture (Hex/ASCII)[^web-cpp] |
 | `GET /api/wifi/scan` | WLAN-Scan für die Einrichtung[^web-cpp] |
-| `GET / POST /api/config` | Konfiguration lesen (ohne Klartext-Passwörter) und validiert speichern[^web-cpp] |
+| `GET / POST /api/config` | Konfiguration lesen (ohne Klartext-Passwörter/Web-PIN) und validiert speichern[^web-cpp] |
+| `POST /api/ha/connect` | 1-Klick-Verbindung zu Home Assistant (MQTT + Auto-Discovery aktivieren, speichern, sofort verbinden)[^web-cpp] |
 | `POST /api/pin/send` | 4-stellige Zähler-PIN nicht-blockierend per IR senden[^web-cpp] |
 | `POST /api/system/time` | Fallback-UTC-Zeitabgleich vom Browser bei fehlendem NTP[^web-cpp] |
 | `POST /api/system/reset` | Zweistufiger Factory Reset oder Neustart[^web-cpp] |
 | `POST /api/system/ota` | JSON-OTA-Prüfung/Installation oder `.bin`-Upload (vgl. [OTA & Release](/architecture/ota-and-release.md))[^web-cpp] |
 | `GET /generate_204`, `GET /hotspot-detect.html` | Captive-Portal-Probe-Endpunkte im Backup-AP[^web-cpp] |
 
-> **Erweiterung gegenüber Rohquelle (`conzept_v.3.md`):** `GET /api/wifi/scan`, `POST /api/system/time` sowie die Captive-Portal-Probe-Endpunkte `/generate_204` und `/hotspot-detect.html` sind über die ursprüngliche Tabelle in `conzept_v.3.md` hinaus im Code implementiert.[^web-cpp][^concept-v3]
+> **Abweichung/Erweiterung gegenüber Rohquelle (`conzept_v.3.md`):** `GET /api/history` wurde in `v0.2.0` entfernt. `GET /api/wifi/scan`, `POST /api/system/time` sowie die Captive-Portal-Probe-Endpunkte `/generate_204` und `/hotspot-detect.html` sind über die ursprüngliche Tabelle in `conzept_v.3.md` hinaus im Code implementiert.[^web-cpp][^concept-v3]
 
 [^web-cpp]: WebServerApp Routen und Implementierung
 [^concept-v3]: LumiWatt Konzept v3

@@ -41,7 +41,7 @@ Da auf 1 MB Flash keine zwei vollständigen Haupt-Firmwares gleichzeitig nebenei
 - **Manifest-URL (ohne HTTP-Redirect):** `https://raw.githubusercontent.com/weiti-spec/lumiWatt/main/.release/latest.json`[^config-h]
 - **Base-URL:** `https://raw.githubusercontent.com/weiti-spec/lumiWatt/main/.release/`[^config-h]
 - **Handoff-Felder in `ConfigData`:** `otaPending`, `otaPendingPath`, `otaPendingSha256`, `otaPendingSize`, `otaTargetLang`.[^config-h]
-- **Verlustfreier Sprachwechsel:** Nutzer können eine andere Zielsprache (`de, en, fr, es, it`) installieren; Config- und History-Sektoren bleiben unberührt.
+- **Verlustfreier Sprachwechsel:** Nutzer können eine andere Zielsprache (`de, en, fr, es, it`) installieren; die Config-Sektoren bleiben unberührt.
 - **512-KB-Geräte:** OTA ist per `LUMIWATT_ENABLE_OTA=0` deaktiviert (siehe [ESP-01-Varianten](/hardware/esp01-variants.md)).
 
 # Release-Layout & CI/CD

@@ -21,7 +21,11 @@ public:
     void reconfigure(const ConfigData& cfg);
     void loop(const ConfigData& cfg, const MeterReading& reading,
               uint32_t nowMs, uint32_t utcEpoch, uint32_t uptimeSec, int32_t rssi);
+    bool connectNow(const ConfigData& cfg, const MeterReading& reading,
+                    uint32_t nowMs, uint32_t utcEpoch, uint32_t uptimeSec, int32_t rssi);
 
+    void getNodeId(char* out, size_t outSize) const;
+    bool isDiscoveryPublished() const { return discoveryPublished_; }
     bool isConnected();
 #if LUMIWATT_ENABLE_TLS
     bool isTlsActive() const { return tlsClient_ != nullptr; }
@@ -32,6 +36,7 @@ public:
 private:
     void releaseTls();
     bool ensureClient(const ConfigData& cfg);
+    bool attemptConnect(const ConfigData& cfg, uint32_t utcEpoch, uint32_t uptimeSec);
     void buildNodeId(const ConfigData& cfg, char* out, size_t outSize) const;
     void publishHaDiscovery(const ConfigData& cfg);
     void publishState(const ConfigData& cfg, const MeterReading& reading,

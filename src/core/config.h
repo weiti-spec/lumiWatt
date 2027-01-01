@@ -10,8 +10,9 @@
 namespace lumiwatt {
 
 constexpr uint32_t CONFIG_MAGIC = 0x4C574346UL; // "LWCF"
-constexpr uint16_t CONFIG_SCHEMA_VERSION = 1;
+constexpr uint16_t CONFIG_SCHEMA_VERSION = 2;
 constexpr uint8_t  POWER_CYCLE_RESET_THRESHOLD = 5;
+constexpr const char DEFAULT_WEB_PIN[] = "123456";
 
 #ifndef LUMIWATT_LANG
 #define LUMIWATT_LANG "en"
@@ -95,6 +96,10 @@ struct __attribute__((packed)) ConfigData {
     char     otaPendingPath[97];
     char     otaPendingSha256[65];
     uint32_t otaPendingSize;
+
+    // Web UI PIN lock (schema v2)
+    uint8_t  webPinEnabled;
+    char     webPin[13];
 };
 
 struct __attribute__((packed)) ConfigRecordHeader {
@@ -114,6 +119,8 @@ static_assert(sizeof(ConfigRecord) <= LW_FLASH_SECTOR_SIZE, "ConfigRecord must f
 
 void setDefaultConfig(ConfigData& cfg);
 bool isSupportedLang(const char* lang);
+bool isValidWebPin(const char* pin);
+bool constantTimeStrEquals(const char* a, const char* b);
 ErrorCode validateConfig(const ConfigData& cfg);
 
 class ConfigStore {

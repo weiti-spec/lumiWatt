@@ -3,7 +3,6 @@
 #include <time.h>
 
 #include "core/config.h"
-#include "core/history.h"
 #include "core/provisioning.h"
 #include "core/ring_logger.h"
 #include "core/time_utils.h"
@@ -32,17 +31,15 @@ static const lumiwatt::ProvisioningBlock g_provisioningBlock PROGMEM __attribute
 
 static lumiwatt::EspFlashStorage g_flash;
 static lumiwatt::ConfigStore     g_config(g_flash);
-static lumiwatt::HistoryStore    g_history(g_flash);
 static lumiwatt::RingLogger      g_logger;
 static lumiwatt::SyslogClient    g_syslog;
 static lumiwatt::IrPort          g_ir(g_logger);
 static lumiwatt::WifiManager     g_wifi(g_logger);
 static lumiwatt::MqttHaClient    g_mqtt(g_logger);
 static lumiwatt::OtaManager      g_ota(g_config, g_logger);
-static lumiwatt::WebServerApp    g_web(g_config, g_history, g_logger, g_ir, g_wifi, g_mqtt, g_ota);
+static lumiwatt::WebServerApp    g_web(g_config, g_logger, g_ir, g_wifi, g_mqtt, g_ota);
 
 static bool g_quickBootCleared = false;
-static uint32_t g_lastHistorySampleMs = 0;
 
 static uint32_t currentUtcEpoch() {
     const time_t now = time(nullptr);
@@ -88,7 +85,6 @@ void setup() {
     g_syslog.configure(cfg);
     g_logger.log(lumiwatt::LogLevel::Info, lumiwatt::LogModule::System, 0, 0, "system.boot");
 
-    g_history.load();
     g_ir.begin(cfg);
     g_wifi.begin(cfg, millis());
     g_mqtt.reconfigure(cfg);
@@ -111,24 +107,6 @@ void loop() {
     g_ir.loop(nowMs, utcEpoch, uptimeSec);
     g_web.loop();
     g_mqtt.loop(cfg, g_ir.reading(), nowMs, utcEpoch, uptimeSec, g_wifi.rssi());
-
-    // Record meter reading into 15-min ring buffer every 5 seconds
-    const lumiwatt::MeterReading& r = g_ir.reading();
-    if (r.validFrames > 0 && (nowMs - g_lastHistorySampleMs) >= 5000UL) {
-        g_lastHistorySampleMs = nowMs;
-        g_history.recordReading(
-            utcEpoch, uptimeSec,
-            r.hasImport, r.importKwh,
-            r.hasExport, r.exportKwh,
-            r.hasPower, r.powerW
-        );
-    }
-
-    // Flash-friendly hourly persistence
-    if (g_history.shouldHourlyPersist(uptimeSec)) {
-        g_history.save();
-        g_logger.log(lumiwatt::LogLevel::Debug, lumiwatt::LogModule::History, utcEpoch, uptimeSec, "history.saved");
-    }
 
     bool otaReboot = false;
     g_ota.loop(nowMs, utcEpoch, uptimeSec, otaReboot);

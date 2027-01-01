@@ -35,7 +35,7 @@ Die Firmware trennt Hardware-unabhängige Logik strikt von ESP8266-spezifischen 
 
 | Schicht / Pfad | Verantwortung | Abhängigkeiten & Regeln |
 | :--- | :--- | :--- |
-| `src/core/` | Hardware-Flags, CRC/SHA-Helper, UTC-Zeitfunktionen, Provisioning, Config-Store, 24h-History, SML-/D0-Parser, Zählerprofile, RingLogger | Kein `Arduino.h`, feste Puffer, `enum class ErrorCode` mit sprachneutralen Keys (`errorKey()`)[^error-codes-h] |
+| `src/core/` | Hardware-Flags, CRC/SHA-Helper, UTC-Zeitfunktionen, Provisioning, Config-Store, SML-/D0-Parser, Zählerprofile, RingLogger | Kein `Arduino.h`, feste Puffer, `enum class ErrorCode` mit sprachneutralen Keys (`errorKey()`)[^error-codes-h] |
 | `src/hal/` | `EspFlashStorage`, `IrPort` (UART, PIN-Blinker, Raw-Capture), `WifiManager` (STA, Backup-AP, mDNS, UTC-NTP), `SyslogClient` | Kapselt ESP8266-Hardware-APIs; beachtet [IR-Lese-Schreib-Kopf](/hardware/ir-read-write-head.md) |
 | `src/net/` | `WebServerApp`, `MqttHaClient` (dynamisches BearSSL-TLS), `OtaManager` | Nutzt `src/core/` und `src/hal/`; Details in [Web-UI & API](/components/web-ui-and-api.md), [MQTT & HA](/components/mqtt-and-home-assistant.md) und [OTA & Release](/architecture/ota-and-release.md) |
 | `src/web/` | Statische Zero-Graphics-SPA (`index.html`, `app.js`, `app.css`) und 5 Sprachdateien (`i18n/{de,en,fr,es,it}.json`) | Per `scripts/build_web.py` gzip-komprimiert in `web_assets.h` eingebettet |

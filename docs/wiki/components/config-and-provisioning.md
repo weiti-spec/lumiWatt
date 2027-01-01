@@ -5,7 +5,7 @@ description: Ausfallsicherer Ping-Pong-Config-Store, Power-Cycle-Reset und LUMIW
 resource: ../../../src/core/config.h
 tags: [component, config, provisioning, flash, wifi, reset]
 status: stable
-generated: { by: antigravity/gemini, at: 2027-01-01T00:50:00Z }
+generated: { by: antigravity/gemini, at: 2027-01-01T21:55:00Z }
 sources:
   - id: config-h
     resource: ../../../src/core/config.h
@@ -26,9 +26,10 @@ sources:
 
 # ConfigStore (Ping-Pong + CRC32)
 
-`ConfigStore` speichert `ConfigData` in zwei alternierenden 4-KB-Sektoren (siehe [Flash-Layout](/architecture/flash-layout.md)) mit `CONFIG_MAGIC = 0x4C574346` (`"LWCF"`), `CONFIG_SCHEMA_VERSION = 1`, fortlaufender `revision` und IEEE-802.3-CRC32.[^config-h] Ein `static_assert` garantiert, dass `ConfigRecord` in einen 4-KB-Sektor passt.[^config-h]
+`ConfigStore` speichert `ConfigData` in zwei alternierenden 4-KB-Sektoren (siehe [Flash-Layout](/architecture/flash-layout.md)) mit `CONFIG_MAGIC = 0x4C574346` (`"LWCF"`), `CONFIG_SCHEMA_VERSION = 2` (automatische Migration von `v1`), fortlaufender `revision` und IEEE-802.3-CRC32.[^config-h] Ein `static_assert` garantiert, dass `ConfigRecord` in einen 4-KB-Sektor passt.[^config-h]
 
-- **Power-Cycle-Notreset:** `POWER_CYCLE_RESET_THRESHOLD = 5` setzt bei 5 kurz aufeinanderfolgenden Neustarts das Heim-WLAN zurück und startet den Backup-AP.[^config-h]
+- **Web-UI-PIN-Schutz (Schema v2):** Optionale PIN-Sperre für die Weboberfläche (`webPinEnabled`, Standard `0` / aus; `webPin`, Standard `"123456"`, 4–12 Ziffern). Im Gegensatz zur reinen RAM-Zähler-PIN (IR) wird die Web-PIN persistent gespeichert, aber **niemals** im Klartext über `GET /api/config` ausgeliefert (`webPinIsDefault`).[^config-h]
+- **Power-Cycle-Notreset:** `POWER_CYCLE_RESET_THRESHOLD = 5` setzt bei 5 kurz aufeinanderfolgenden Neustarts das Heim-WLAN **und** die Web-UI-PIN-Abfrage (`webPinEnabled = 0`) zurück und startet den Backup-AP.[^config-h]
 - **Factory-Reset-Marker:** `factoryReset` verhindert nach einem expliziten Reset den erneuten Import des eingebetteten Provisioning-Blocks.[^config-h][^concept-v3]
 - **OTA-Handoff:** Enthält `otaMode`, `otaTargetLang`, `otaManifestUrl`, `otaBaseUrl`, `otaPending`, `otaPendingPath`, `otaPendingSha256`, `otaPendingSize` für [OTA & Release](/architecture/ota-and-release.md).[^config-h]
 

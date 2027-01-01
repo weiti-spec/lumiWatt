@@ -48,11 +48,10 @@ static bool parseObis(const char* str, uint8_t out[6]) {
     return true;
 }
 
-WebServerApp::WebServerApp(ConfigStore& config, HistoryStore& history, RingLogger& logger,
+WebServerApp::WebServerApp(ConfigStore& config, RingLogger& logger,
                            IrPort& ir, WifiManager& wifi, MqttHaClient& mqtt, OtaManager& ota)
     : server_(80),
       config_(config),
-      history_(history),
       logger_(logger),
       ir_(ir),
       wifi_(wifi),
@@ -62,9 +61,15 @@ WebServerApp::WebServerApp(ConfigStore& config, HistoryStore& history, RingLogge
       pendingReboot_(false),
       uploadOk_(false),
       fallbackEpoch_(0),
-      fallbackSetUptimeSec_(0) {}
+      fallbackSetUptimeSec_(0),
+      authTokenNext_(0),
+      authFailCount_(0),
+      authLockUntilMs_(0) {
+    memset(authTokens_, 0, sizeof(authTokens_));
+}
 
 void WebServerApp::begin() {
+    server_.collectHeaders("If-None-Match", "X-LumiWatt-Token");
     registerRoutes();
     server_.begin();
 }
@@ -90,15 +95,135 @@ void WebServerApp::sendJsonError(int httpCode, ErrorCode code) {
     server_.send(httpCode, "application/json", buf);
 }
 
+bool WebServerApp::isAuthorized() const {
+    if (config_.data().webPinEnabled == 0) {
+        return true;
+    }
+    if (!server_.hasHeader("X-LumiWatt-Token")) {
+        return false;
+    }
+    String tok = server_.header("X-LumiWatt-Token");
+    if (tok.length() != 32) {
+        return false;
+    }
+    for (size_t i = 0; i < AUTH_MAX_TOKENS; ++i) {
+        if (authTokens_[i][0] != '\0' && constantTimeStrEquals(tok.c_str(), authTokens_[i])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool WebServerApp::requireAuth() {
+    if (isAuthorized()) {
+        return true;
+    }
+    sendJsonError(401, ErrorCode::AuthUnauthorized);
+    return false;
+}
+
+void WebServerApp::issueAuthToken(char outToken[33]) {
+    uint32_t r0 = ESP.random();
+    uint32_t r1 = ESP.random();
+    uint32_t r2 = ESP.random();
+    uint32_t r3 = ESP.random();
+    snprintf(outToken, 33, "%08lx%08lx%08lx%08lx",
+             static_cast<unsigned long>(r0),
+             static_cast<unsigned long>(r1),
+             static_cast<unsigned long>(r2),
+             static_cast<unsigned long>(r3));
+    strlcpy(authTokens_[authTokenNext_], outToken, sizeof(authTokens_[0]));
+    authTokenNext_ = static_cast<uint8_t>((authTokenNext_ + 1U) % AUTH_MAX_TOKENS);
+}
+
+void WebServerApp::revokeToken(const char* token) {
+    if (!token || strlen(token) != 32) {
+        return;
+    }
+    for (size_t i = 0; i < AUTH_MAX_TOKENS; ++i) {
+        if (authTokens_[i][0] != '\0' && constantTimeStrEquals(token, authTokens_[i])) {
+            memset(authTokens_[i], 0, sizeof(authTokens_[i]));
+        }
+    }
+}
+
+void WebServerApp::clearAuthTokens() {
+    memset(authTokens_, 0, sizeof(authTokens_));
+    authTokenNext_ = 0;
+}
+
+void WebServerApp::handleAuthStatus() {
+    JsonDocument doc;
+    doc["pinEnabled"] = (config_.data().webPinEnabled != 0);
+    doc["authenticated"] = isAuthorized();
+    doc["deviceName"] = config_.data().deviceName;
+    String out;
+    serializeJson(doc, out);
+    server_.send(200, "application/json", out);
+}
+
+void WebServerApp::handleAuthLogin() {
+    const ConfigData& cfg = config_.data();
+    if (cfg.webPinEnabled == 0) {
+        server_.send(200, "application/json", "{\"ok\":true,\"pinEnabled\":false}");
+        return;
+    }
+    const uint32_t nowMs = millis();
+    if (authLockUntilMs_ != 0 && static_cast<int32_t>(nowMs - authLockUntilMs_) < 0) {
+        sendJsonError(429, ErrorCode::AuthLocked);
+        return;
+    }
+    if (!server_.hasArg("plain")) {
+        sendJsonError(400, ErrorCode::AuthInvalidPin);
+        return;
+    }
+    JsonDocument doc;
+    if (deserializeJson(doc, server_.arg("plain"))) {
+        sendJsonError(400, ErrorCode::AuthInvalidPin);
+        return;
+    }
+    const char* pin = doc["pin"] | "";
+    if (!constantTimeStrEquals(pin, cfg.webPin)) {
+        ++authFailCount_;
+        if (authFailCount_ >= AUTH_MAX_FAILS) {
+            authLockUntilMs_ = nowMs + AUTH_LOCKOUT_MS;
+            authFailCount_ = 0;
+            logger_.log(LogLevel::Warn, LogModule::Web, currentUtcEpoch(), nowMs / 1000UL, "auth.locked");
+            sendJsonError(429, ErrorCode::AuthLocked);
+            return;
+        }
+        sendJsonError(401, ErrorCode::AuthInvalidPin);
+        return;
+    }
+    authFailCount_ = 0;
+    authLockUntilMs_ = 0;
+    char tok[33];
+    issueAuthToken(tok);
+    logger_.log(LogLevel::Info, LogModule::Web, currentUtcEpoch(), nowMs / 1000UL, "auth.login_ok");
+    char buf[80];
+    snprintf(buf, sizeof(buf), "{\"ok\":true,\"token\":\"%s\"}", tok);
+    server_.send(200, "application/json", buf);
+}
+
+void WebServerApp::handleAuthLogout() {
+    if (server_.hasHeader("X-LumiWatt-Token")) {
+        revokeToken(server_.header("X-LumiWatt-Token").c_str());
+    }
+    server_.send(200, "application/json", "{\"ok\":true}");
+}
+
 void WebServerApp::registerRoutes() {
     server_.on("/", HTTP_GET, [this]() { handleRoot(); });
+    server_.on("/api/auth/status", HTTP_GET, [this]() { handleAuthStatus(); });
+    server_.on("/api/auth/login", HTTP_POST, [this]() { handleAuthLogin(); });
+    server_.on("/api/auth/logout", HTTP_POST, [this]() { handleAuthLogout(); });
     server_.on("/api/status", HTTP_GET, [this]() { handleStatus(); });
-    server_.on("/api/history", HTTP_GET, [this]() { handleHistory(); });
     server_.on("/api/logs", HTTP_GET, [this]() { handleLogs(); });
     server_.on("/api/debug/ir-raw", HTTP_GET, [this]() { handleIrRaw(); });
     server_.on("/api/wifi/scan", HTTP_GET, [this]() { handleWifiScan(); });
     server_.on("/api/config", HTTP_GET, [this]() { handleGetConfig(); });
     server_.on("/api/config", HTTP_POST, [this]() { handlePostConfig(); });
+    server_.on("/api/ha/connect", HTTP_POST, [this]() { handleHaConnect(); });
     server_.on("/api/pin/send", HTTP_POST, [this]() { handlePinSend(); });
     server_.on("/api/system/time", HTTP_POST, [this]() { handleSystemTime(); });
     server_.on("/api/system/reset", HTTP_POST, [this]() { handleSystemReset(); });
@@ -126,6 +251,7 @@ void WebServerApp::handleRoot() {
 }
 
 void WebServerApp::handleStatus() {
+    if (!requireAuth()) return;
     const ConfigData& cfg = config_.data();
     const MeterReading& r = ir_.reading();
     const uint32_t nowMs = millis();
@@ -134,6 +260,10 @@ void WebServerApp::handleStatus() {
 
     JsonDocument doc;
     doc["deviceName"] = cfg.deviceName;
+    char nodeId[24];
+    mqtt_.getNodeId(nodeId, sizeof(nodeId));
+    doc["nodeId"] = nodeId;
+    doc["webPinEnabled"] = (cfg.webPinEnabled != 0);
     doc["lang"] = LUMIWATT_LANG;
     doc["version"] = LUMIWATT_VERSION;
     doc["hardware"] = LUMIWATT_HW_MODEL;
@@ -180,35 +310,16 @@ void WebServerApp::handleStatus() {
     mq["enabled"] = (cfg.mqttEnabled != 0);
     mq["connected"] = mqtt_.isConnected();
     mq["tls"] = mqtt_.isTlsActive();
+    mq["intervalSec"] = cfg.mqttIntervalSec;
+    mq["discoveryPublished"] = mqtt_.isDiscoveryPublished();
 
-    String out;
-    serializeJson(doc, out);
-    server_.send(200, "application/json", out);
-}
-
-void WebServerApp::handleHistory() {
-    JsonDocument doc;
-    char ts[24];
-    if (formatUtcIso8601(history_.lastBucketEpoch(), ts, sizeof(ts))) {
-        doc["lastBucketEpoch"] = ts;
-    } else {
-        doc["lastBucketEpoch"] = nullptr;
-    }
-    JsonArray imp = doc["importWh"].to<JsonArray>();
-    JsonArray exp = doc["exportWh"].to<JsonArray>();
-    JsonArray pwr = doc["avgPowerW"].to<JsonArray>();
-    const HistorySlot* slots = history_.slots();
-    for (size_t i = 0; i < HISTORY_SLOTS; ++i) {
-        if (slots[i].importWh == HISTORY_GAP) imp.add(nullptr); else imp.add(slots[i].importWh);
-        if (slots[i].exportWh == HISTORY_GAP) exp.add(nullptr); else exp.add(slots[i].exportWh);
-        if (slots[i].avgPowerW == HISTORY_POWER_GAP) pwr.add(nullptr); else pwr.add(slots[i].avgPowerW);
-    }
     String out;
     serializeJson(doc, out);
     server_.send(200, "application/json", out);
 }
 
 void WebServerApp::handleLogs() {
+    if (!requireAuth()) return;
     JsonDocument doc;
     doc["resetReason"] = ESP.getResetReason();
     JsonArray arr = doc["entries"].to<JsonArray>();
@@ -235,6 +346,7 @@ void WebServerApp::handleLogs() {
 }
 
 void WebServerApp::handleIrRaw() {
+    if (!requireAuth()) return;
     if (server_.hasArg("start") && server_.arg("start") == "1") {
         ir_.startRawCapture(millis(), 5000);
         server_.send(200, "application/json", "{\"capturing\":true,\"bytes\":0}");
@@ -264,6 +376,7 @@ void WebServerApp::handleIrRaw() {
 }
 
 void WebServerApp::handleWifiScan() {
+    if (!requireAuth()) return;
     const int n = WiFi.scanNetworks(false, false);
     JsonDocument doc;
     JsonArray arr = doc["networks"].to<JsonArray>();
@@ -279,9 +392,12 @@ void WebServerApp::handleWifiScan() {
 }
 
 void WebServerApp::handleGetConfig() {
+    if (!requireAuth()) return;
     const ConfigData& c = config_.data();
     JsonDocument doc;
     doc["deviceName"] = c.deviceName;
+    doc["webPinEnabled"] = (c.webPinEnabled != 0);
+    doc["webPinIsDefault"] = (strcmp(c.webPin, DEFAULT_WEB_PIN) == 0);
     doc["wifiSsid"] = c.wifiSsid;
     // Never return plaintext secrets over GET /api/config (ADR-0001 Section 3).
     doc["wifiPassSet"] = (c.wifiPass[0] != '\0');
@@ -328,6 +444,7 @@ void WebServerApp::handleGetConfig() {
 }
 
 void WebServerApp::handlePostConfig() {
+    if (!requireAuth()) return;
     if (!server_.hasArg("plain")) {
         sendJsonError(400, ErrorCode::InvalidArgument);
         return;
@@ -388,6 +505,10 @@ void WebServerApp::handlePostConfig() {
     if (doc["syslogPort"].is<int>()) next.syslogPort = static_cast<uint16_t>(doc["syslogPort"].as<int>());
     if (doc["otaMode"].is<int>()) next.otaMode = static_cast<uint8_t>(doc["otaMode"].as<int>());
     if (doc["otaTargetLang"].is<const char*>()) strlcpy(next.otaTargetLang, doc["otaTargetLang"], sizeof(next.otaTargetLang));
+    if (doc["webPinEnabled"].is<bool>()) next.webPinEnabled = doc["webPinEnabled"] ? 1 : 0;
+    if (doc["webPin"].is<const char*>() && strlen(doc["webPin"]) > 0) {
+        strlcpy(next.webPin, doc["webPin"], sizeof(next.webPin));
+    }
 
     const ErrorCode valErr = validateConfig(next);
     if (valErr != ErrorCode::Ok) {
@@ -401,6 +522,9 @@ void WebServerApp::handlePostConfig() {
     }
 #endif
 
+    const bool pinChanged = (next.webPinEnabled != config_.data().webPinEnabled) ||
+                            (strcmp(next.webPin, config_.data().webPin) != 0);
+
     config_.data() = next;
     if (!config_.save()) {
         sendJsonError(500, ErrorCode::StorageIoFailed);
@@ -410,10 +534,125 @@ void WebServerApp::handlePostConfig() {
         onConfigChanged_(config_.data());
     }
     logger_.log(LogLevel::Info, LogModule::Web, currentUtcEpoch(), millis() / 1000UL, "config.saved");
-    server_.send(200, "application/json", "{\"ok\":true}");
+    if (next.webPinEnabled == 0) {
+        clearAuthTokens();
+        authFailCount_ = 0;
+        authLockUntilMs_ = 0;
+        server_.send(200, "application/json", "{\"ok\":true}");
+    } else if (pinChanged) {
+        clearAuthTokens();
+        authFailCount_ = 0;
+        authLockUntilMs_ = 0;
+        char tok[33];
+        issueAuthToken(tok);
+        char buf[80];
+        snprintf(buf, sizeof(buf), "{\"ok\":true,\"token\":\"%s\"}", tok);
+        server_.send(200, "application/json", buf);
+    } else {
+        server_.send(200, "application/json", "{\"ok\":true}");
+    }
+}
+
+void WebServerApp::handleHaConnect() {
+    if (!requireAuth()) return;
+
+    static ConfigData next;
+    next = config_.data();
+
+    if (server_.hasArg("plain") && server_.arg("plain").length() > 0) {
+        JsonDocument doc;
+        if (!deserializeJson(doc, server_.arg("plain"))) {
+            if (doc["mqttHost"].is<const char*>() && strlen(doc["mqttHost"]) > 0) {
+                strlcpy(next.mqttHost, doc["mqttHost"], sizeof(next.mqttHost));
+            }
+            if (doc["mqttPort"].is<int>() && doc["mqttPort"].as<int>() > 0) {
+                next.mqttPort = static_cast<uint16_t>(doc["mqttPort"].as<int>());
+            }
+            if (doc["mqttUser"].is<const char*>()) {
+                strlcpy(next.mqttUser, doc["mqttUser"], sizeof(next.mqttUser));
+            }
+            if (doc["mqttPass"].is<const char*>() && strlen(doc["mqttPass"]) > 0) {
+                strlcpy(next.mqttPass, doc["mqttPass"], sizeof(next.mqttPass));
+            }
+            if (doc["mqttBaseTopic"].is<const char*>() && strlen(doc["mqttBaseTopic"]) > 0) {
+                strlcpy(next.mqttBaseTopic, doc["mqttBaseTopic"], sizeof(next.mqttBaseTopic));
+            }
+            if (doc["mqttIntervalSec"].is<int>() && doc["mqttIntervalSec"].as<int>() > 0) {
+                next.mqttIntervalSec = static_cast<uint16_t>(doc["mqttIntervalSec"].as<int>());
+            }
+            if (doc["haDiscoveryPrefix"].is<const char*>() && strlen(doc["haDiscoveryPrefix"]) > 0) {
+                strlcpy(next.haDiscoveryPrefix, doc["haDiscoveryPrefix"], sizeof(next.haDiscoveryPrefix));
+            }
+        }
+    }
+
+    next.mqttEnabled = 1;
+    next.haDiscoveryEnabled = 1;
+    if (next.mqttHost[0] == '\0') {
+        strlcpy(next.mqttHost, "homeassistant.local", sizeof(next.mqttHost));
+    }
+    if (next.mqttPort == 0) {
+        next.mqttPort = 1883;
+    }
+    if (next.mqttBaseTopic[0] == '\0') {
+        strlcpy(next.mqttBaseTopic, "lumiwatt", sizeof(next.mqttBaseTopic));
+    }
+    if (next.haDiscoveryPrefix[0] == '\0') {
+        strlcpy(next.haDiscoveryPrefix, "homeassistant", sizeof(next.haDiscoveryPrefix));
+    }
+
+    const ErrorCode valErr = validateConfig(next);
+    if (valErr != ErrorCode::Ok) {
+        sendJsonError(400, valErr);
+        return;
+    }
+
+    config_.data() = next;
+    if (!config_.save()) {
+        sendJsonError(500, ErrorCode::StorageIoFailed);
+        return;
+    }
+
+    char nodeId[24];
+    mqtt_.getNodeId(nodeId, sizeof(nodeId));
+    const uint32_t nowMs = millis();
+    const uint32_t uptimeSec = nowMs / 1000UL;
+    const uint32_t epoch = currentUtcEpoch();
+
+    bool connected = false;
+    bool discovery = false;
+    const char* errKey = nullptr;
+    if (!wifi_.isConnected()) {
+        errKey = errorKey(ErrorCode::WifiUnavailable);
+    } else {
+        connected = mqtt_.connectNow(config_.data(), ir_.reading(), nowMs, epoch, uptimeSec, wifi_.rssi());
+        discovery = mqtt_.isDiscoveryPublished();
+        if (!connected) {
+            errKey = errorKey(ErrorCode::MqttConnectFailed);
+        }
+    }
+
+    logger_.log(LogLevel::Info, LogModule::Mqtt, epoch, uptimeSec, "ha.one_click_connect");
+
+    JsonDocument res;
+    res["ok"] = true;
+    res["connected"] = connected;
+    res["discoveryPublished"] = discovery;
+    res["mqttHost"] = next.mqttHost;
+    res["mqttPort"] = next.mqttPort;
+    res["mqttBaseTopic"] = next.mqttBaseTopic;
+    res["haDiscoveryPrefix"] = next.haDiscoveryPrefix;
+    res["nodeId"] = nodeId;
+    if (errKey) {
+        res["errorKey"] = errKey;
+    }
+    String out;
+    serializeJson(res, out);
+    server_.send(200, "application/json", out);
 }
 
 void WebServerApp::handlePinSend() {
+    if (!requireAuth()) return;
     if (!server_.hasArg("plain")) {
         sendJsonError(400, ErrorCode::PinInvalid);
         return;
@@ -439,6 +678,7 @@ void WebServerApp::handlePinSend() {
 }
 
 void WebServerApp::handleSystemTime() {
+    if (!requireAuth()) return;
     if (!server_.hasArg("plain")) {
         sendJsonError(400, ErrorCode::InvalidArgument);
         return;
@@ -462,6 +702,7 @@ void WebServerApp::handleSystemTime() {
 }
 
 void WebServerApp::handleOtaJson() {
+    if (!requireAuth()) return;
 #if !LUMIWATT_ENABLE_OTA
     sendJsonError(501, ErrorCode::OtaUnsupported);
     return;
@@ -530,6 +771,9 @@ void WebServerApp::handleOtaUpload() {
     HTTPUpload& upload = server_.upload();
     if (upload.status == UPLOAD_FILE_START) {
         uploadOk_ = false;
+        if (!isAuthorized()) {
+            return;
+        }
         const size_t maxSize = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
         uploadOk_ = Update.begin(maxSize, U_FLASH);
     } else if (upload.status == UPLOAD_FILE_WRITE && uploadOk_) {
@@ -546,6 +790,7 @@ void WebServerApp::handleOtaUpload() {
 }
 
 void WebServerApp::handleSystemReset() {
+    if (!requireAuth()) return;
     if (!server_.hasArg("plain")) {
         sendJsonError(400, ErrorCode::InvalidArgument);
         return;
@@ -566,7 +811,6 @@ void WebServerApp::handleSystemReset() {
             sendJsonError(400, ErrorCode::FactoryResetConfirmRequired);
             return;
         }
-        history_.clear();
         config_.factoryReset();
         pendingReboot_ = true;
         server_.send(200, "application/json", "{\"ok\":true}");

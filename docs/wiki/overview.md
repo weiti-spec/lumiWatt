@@ -4,7 +4,7 @@ title: LumiWatt Projektüberblick
 description: Schlanke Open-Source-Firmware für IR-Stromzähler-Leseköpfe auf Basis der ESP-01-Familie.
 tags: [overview, esp8266, esp01, smart-meter, sml]
 status: stable
-generated: { by: antigravity/gemini, at: 2027-01-01T00:50:00Z }
+generated: { by: antigravity/gemini, at: 2027-01-01T21:55:00Z }
 sources:
   - id: concept-v3
     resource: ../raw/concept/conzept_v.3.md
@@ -30,24 +30,24 @@ sources:
 
 # Überblick
 
-**LumiWatt** ist eine spezialisierte Open-Source-Firmware für elektronische Stromzähler (mMe) auf Basis der **ESP-01-Familie** (primäres Release-Ziel: ESP-01S mit 1 MB Flash).[^concept-v3] Sie ersetzt manuelle Tasmota-SML-Skripte durch eine lokale Zero-Graphics-Weboberfläche, einen flash-schonenden 24h-Verlauf und Home-Assistant-Integration per MQTT Auto-Discovery.[^concept-v3]
+**LumiWatt** ist eine spezialisierte Open-Source-Firmware für elektronische Stromzähler (mMe) auf Basis der **ESP-01-Familie** (primäres Release-Ziel: ESP-01S mit 1 MB Flash).[^concept-v3] Sie ersetzt manuelle Tasmota-SML-Skripte durch eine schnelle, reine Live-Weboberfläche ohne Verlaufsdiagramme (Standard-Aktualisierung **1 s**), optionalen Web-UI-PIN-Schutz (Standard `123456`, aus), konfigurierbare MQTT-Sendeintervalle (Standard **2 s**) sowie Home-Assistant-Integration per 1-Klick-Verbindung, YAML-Editor und MQTT Auto-Discovery.[^concept-v3]
 
 ## Aktueller Stand
 
 | Eigenschaft | Wert |
 | :--- | :--- |
-| **Firmware-Version (`platformio.ini`)** | `0.1.3`[^platformio-ini] |
-| **Letztes veröffentlichtes Release (`.release/latest.json`)** | `0.1.2` (`2026-12-31T20:07:30Z`)[^latest-json] |
+| **Firmware-Version (`platformio.ini`)** | `0.2.0`[^platformio-ini] |
+| **Letztes veröffentlichtes Release (`.release/latest.json`)** | `0.1.3` (`2027-01-01T00:53:34Z`)[^latest-json] |
 | **Verbindliche Standards** | [ADR-0001: Projektstandards](/decisions/adr-0001-project-standards.md)[^adr-0001] |
 | **Sprachen (1 Build pro Sprache)** | `de`, `en` (Fallback), `fr`, `es`, `it`[^adr-0001] |
 
-> **Hinweis:** Zwischen `platformio.ini` (`0.1.3`) und `.release/latest.json` (`0.1.2`) liegt derzeit eine noch nicht in `.release/` veröffentlichte Versionsstufe.
+> **Hinweis:** Zwischen `platformio.ini` (`0.2.0`) und `.release/latest.json` (`0.1.3`) liegt die noch nicht in `.release/` veröffentlichte Versionsstufe `0.2.0` (Entfernung des 24h-Verlaufs, schnellere Live-Darstellung und konfigurierbare MQTT-Intervalle).
 
 ## Navigation im Wissens-Bundle
 
 - **Architektur:** [Schichtenarchitektur](/architecture/layered-architecture.md), [Flash-Layout (1 MB & 512 KB)](/architecture/flash-layout.md), [2-Stufen-OTA & Release](/architecture/ota-and-release.md)
 - **Hardware:** [ESP-01-Varianten](/hardware/esp01-variants.md), [IR-Lese-Schreib-Kopf](/hardware/ir-read-write-head.md)
-- **Komponenten:** [Konfiguration & Provisioning](/components/config-and-provisioning.md), [24h-Verlauf](/components/history-storage.md), [Zähler-Parser & Profile](/components/meter-parsers-and-profiles.md), [Web-UI & REST-API](/components/web-ui-and-api.md), [MQTT & Home Assistant](/components/mqtt-and-home-assistant.md), [Diagnose & Logging](/components/diagnostics-and-logging.md), [WLAN-Patcher-Tools](/components/wifi-patcher-tooling.md)
+- **Komponenten:** [Konfiguration & Provisioning](/components/config-and-provisioning.md), [24h-Verlauf (entfernt)](/components/history-storage.md), [Zähler-Parser & Profile](/components/meter-parsers-and-profiles.md), [Web-UI & REST-API](/components/web-ui-and-api.md), [MQTT & Home Assistant](/components/mqtt-and-home-assistant.md), [Diagnose & Logging](/components/diagnostics-and-logging.md), [WLAN-Patcher-Tools](/components/wifi-patcher-tooling.md)
 - **Entscheidungen:** [ADR-0001: Projektstandards](/decisions/adr-0001-project-standards.md), [Tech-Stack C++/PlatformIO & Raw-Flash](/decisions/tech-stack-cpp-platformio.md)
 - **Playbooks:** [Neues Zählerprofil hinzufügen](/playbooks/add-meter-profile.md), [Release & Flashen](/playbooks/release-and-flash.md)
 - **Prüfungen (Attested Computations):** [Flash-Budget-Prüfung](/computations/flash-budget-check.md), [i18n-Vollständigkeit](/computations/i18n-completeness.md), [Wiki-Konformität](/computations/wiki-conformance.md)

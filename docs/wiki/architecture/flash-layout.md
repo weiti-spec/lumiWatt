@@ -1,11 +1,11 @@
 ---
 type: Architecture
 title: "Flash-Layout (1 MB & 512 KB)"
-description: Feste Linker-Partitionierung für Firmware, Config-Storage, 24h-Verlauf und SDK-Daten.
+description: Feste Linker-Partitionierung für Firmware, Config-Storage, reservierte Bereiche und SDK-Daten.
 resource: ../../../ld/lumiwatt_1m.ld
 tags: [architecture, flash, linker, storage, esp8266]
 status: stable
-generated: { by: antigravity/gemini, at: 2027-01-01T00:50:00Z }
+generated: { by: antigravity/gemini, at: 2027-01-01T21:40:00Z }
 sources:
   - id: storage-if
     resource: ../../../src/core/storage_interface.h
@@ -26,7 +26,7 @@ sources:
 
 # Ziel
 
-Durch eine feste Flash-Partitionierung wird bei Updates ausschließlich die Firmware getauscht; Konfiguration ([Config & Provisioning](/components/config-and-provisioning.md)) und 24h-Verlauf ([History-Storage](/components/history-storage.md)) bleiben garantiert erhalten.[^concept-v3] Die Adressen sind in `src/core/storage_interface.h` definiert.[^storage-if]
+Durch eine feste Flash-Partitionierung wird bei Updates ausschließlich die Firmware getauscht; die Konfiguration ([Config & Provisioning](/components/config-and-provisioning.md)) bleibt garantiert erhalten.[^concept-v3] Die Adressen sind in `src/core/storage_interface.h` definiert (`FLASH_USER_DATA_END` umfasst ab `v0.2.0` strikt nur die Config-Sektoren).[^storage-if]
 
 ## 1-MB-Flash-Layout (`ld/lumiwatt_1m.ld`)
 
@@ -37,7 +37,7 @@ Gilt für **ESP-01S**, **ESP-01 (1 MB)** und **ESP-01M / ESP-01F (ESP8285)** (si
 | `0x000000 – 0x000FFF` | 4 KB | eboot Bootloader |
 | `0x001000 – 0x0F6FFF` | 984 KB | Firmware & OTA-Staging |
 | `0x0F7000 – 0x0F8FFF` | 8 KB | Config-Storage (2× 4 KB Ping-Pong + CRC32)[^storage-if] |
-| `0x0F9000 – 0x0FAFFF` | 8 KB | 24h-History-Storage (2× 4 KB Append-Log)[^storage-if] |
+| `0x0F9000 – 0x0FAFFF` | 8 KB | Reserviert / ungenutzt (ehemals [History-Storage](/components/history-storage.md), entfernt in `v0.2.0`) |
 | `0x0FB000 – 0x0FFFFF` | 20 KB | ESP8266 SDK / RF-Kalibrierung |
 
 ## 512-KB-Flash-Layout (`ld/lumiwatt_512k.ld`)
@@ -49,7 +49,7 @@ Gilt für **ESP-01 Classic (512 KB, Lite-Build ohne BearSSL/TLS und ohne OTA)**.
 | `0x000000 – 0x000FFF` | 4 KB | eboot Bootloader |
 | `0x001000 – 0x076FFF` | 472 KB | Firmware (Lite-Build ohne TLS & OTA) |
 | `0x077000 – 0x078FFF` | 8 KB | Config-Storage (2× 4 KB Ping-Pong + CRC32)[^storage-if] |
-| `0x079000 – 0x07AFFF` | 8 KB | 24h-History-Storage (2× 4 KB Append-Log)[^storage-if] |
+| `0x079000 – 0x07AFFF` | 8 KB | Reserviert / ungenutzt (ehemals [History-Storage](/components/history-storage.md), entfernt in `v0.2.0`) |
 | `0x07B000 – 0x07FFFF` | 20 KB | ESP8266 SDK / RF-Kalibrierung |
 
 ## Durchgesetzte Größenbudgets
