@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # LumiWatt Wissens-Bundle (OKF v0.2)
 
-* [Überblick](overview.md) - Kompakte Synthese zu LumiWatt v0.2.1, Architektur, Status und allen Bereichen.
+* [Überblick](overview.md) - Kompakte Synthese zu LumiWatt v0.2.2, Architektur, Status und allen Bereichen.
 * [Update-Log](log.md) - Chronologisches Änderungsprotokoll (Ingests, Änderungen, Lints).
 
 # Bereiche

@@ -1,6 +1,7 @@
 # LumiWatt Wiki — Update Log
 
 ## 2027-01-02
+* **Update**: SemVer-Version in `platformio.ini` auf `0.2.2` erhöht (da `v0.2.1` bereits in `.release/v0.2.1/` und `.release/latest.json` veröffentlicht war) sowie `README.md`, [index.md](/index.md) und [Überblick](/overview.md) aktualisiert.
 * **Update**: MQTT & Home Assistant überarbeitet: Spezifische MQTT-Fehlercodes (`mapMqttRcToError`), 1024-Byte-`PubSubClient`-Puffer, HA-Birth-Subscription (`<prefix>/status`), `device.configuration_url`, `rssi`-Diagnosesensor, `expire_after`, `suggested_display_precision`, Export-Cleanup bei `hideExportInUi`, sauberes Offline-Publish, kein initiales `null`-State sowie zusammengeführte UI-Karte mit vollständigem `POST /api/ha/connect`, eingeklappter manueller YAML-Vorlage (`_manual_*`-IDs) und HTTP-Copy-Fallback. Alle 5 i18n-Pakete, Unit-Tests und Wiki-Seiten ([MQTT & Home Assistant](/components/mqtt-and-home-assistant.md), [Web-UI & API](/components/web-ui-and-api.md)) aktualisiert.
 
 ## 2027-01-01
