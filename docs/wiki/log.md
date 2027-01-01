@@ -1,5 +1,8 @@
 # LumiWatt Wiki — Update Log
 
+## 2027-01-02
+* **Update**: MQTT & Home Assistant überarbeitet: Spezifische MQTT-Fehlercodes (`mapMqttRcToError`), 1024-Byte-`PubSubClient`-Puffer, HA-Birth-Subscription (`<prefix>/status`), `device.configuration_url`, `rssi`-Diagnosesensor, `expire_after`, `suggested_display_precision`, Export-Cleanup bei `hideExportInUi`, sauberes Offline-Publish, kein initiales `null`-State sowie zusammengeführte UI-Karte mit vollständigem `POST /api/ha/connect`, eingeklappter manueller YAML-Vorlage (`_manual_*`-IDs) und HTTP-Copy-Fallback. Alle 5 i18n-Pakete, Unit-Tests und Wiki-Seiten ([MQTT & Home Assistant](/components/mqtt-and-home-assistant.md), [Web-UI & API](/components/web-ui-and-api.md)) aktualisiert.
+
 ## 2027-01-01
 * **Update**: Merge-Konflikte nach Zusammenführung von v0.2.0 und v0.1.4–v0.1.6 bereinigt (`src/net/web_server.cpp`, `src/web/app.js`, `README.md`, OKF-v0.2-`docs/wiki/index.md`) und Firmware-Version in `platformio.ini` auf `0.2.1` erhöht.
 * **Update**: Optionalen serverseitigen Web-UI-PIN-Schutz (Schema `v2` mit v1→v2-Migration, Standard-PIN `123456`, standardmäßig aus, 5× Power-Cycle entsperrt) sowie Home Assistant 1-Klick-Verbindung (`POST /api/ha/connect`, `connectNow()`) und automatisch generierten, editierbaren YAML-Konfigurationseditor (MQTT & REST) in `v0.2.0` umgesetzt. Tests, alle 5 i18n-Pakete, Wiki ([Konfiguration](/components/config-and-provisioning.md), [Web-UI & API](/components/web-ui-and-api.md), [MQTT & Home Assistant](/components/mqtt-and-home-assistant.md), [Überblick](/overview.md)) und `README.md` aktualisiert.

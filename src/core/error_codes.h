@@ -26,6 +26,9 @@ enum class ErrorCode : uint8_t {
     PinInvalid,
     PinBusy,
     MqttConnectFailed,
+    MqttBadCredentials,
+    MqttUnauthorized,
+    MqttBrokerUnreachable,
     TlsUnsupported,
     FactoryResetConfirmRequired,
     AuthUnauthorized,
@@ -56,6 +59,9 @@ constexpr const char* errorKey(ErrorCode code) {
         case ErrorCode::PinInvalid:                  return "pin.error.invalid";
         case ErrorCode::PinBusy:                     return "pin.error.busy";
         case ErrorCode::MqttConnectFailed:           return "mqtt.error.connect_failed";
+        case ErrorCode::MqttBadCredentials:          return "mqtt.error.bad_credentials";
+        case ErrorCode::MqttUnauthorized:            return "mqtt.error.unauthorized";
+        case ErrorCode::MqttBrokerUnreachable:       return "mqtt.error.broker_unreachable";
         case ErrorCode::TlsUnsupported:              return "mqtt.error.tls_unsupported";
         case ErrorCode::FactoryResetConfirmRequired: return "reset.error.confirm_required";
         case ErrorCode::AuthUnauthorized:            return "auth.error.unauthorized";
@@ -64,6 +70,18 @@ constexpr const char* errorKey(ErrorCode code) {
         case ErrorCode::WebPinInvalid:               return "auth.error.web_pin_invalid";
     }
     return "error.unknown";
+}
+
+constexpr ErrorCode mapMqttRcToError(int rc) {
+    switch (rc) {
+        case 0:  return ErrorCode::Ok;
+        case 4:  return ErrorCode::MqttBadCredentials;
+        case 5:  return ErrorCode::MqttUnauthorized;
+        case -4:
+        case -2:
+        case 3:  return ErrorCode::MqttBrokerUnreachable;
+        default: return ErrorCode::MqttConnectFailed;
+    }
 }
 
 } // namespace lumiwatt

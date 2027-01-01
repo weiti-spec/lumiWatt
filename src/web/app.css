@@ -137,6 +137,7 @@ body {
 .badge { display: inline-block; padding: .2rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 600; border: 1px solid var(--border); }
 .badge.import { color: var(--accent); border-color: var(--accent); }
 .badge.export { color: var(--export); border-color: var(--export); }
+.badge.err { color: var(--danger); border-color: var(--danger); }
 
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
 .kpi-card { margin-bottom: 0; }
@@ -222,6 +223,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 }
 .ha-yaml-head { margin-top: .9rem; }
 .ha-yaml-actions { margin-top: .5rem; }
+.sub-details { margin-top: .75rem; }
+.sub-details > summary { cursor: pointer; font-weight: 600; font-size: .88rem; margin-bottom: .5rem; }
 
 .sticky-save { position: sticky; bottom: .75rem; display: flex; justify-content: flex-end; margin-bottom: 1rem; }
 .inline-form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }

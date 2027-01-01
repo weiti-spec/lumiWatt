@@ -224,14 +224,25 @@
           </details>
         </article>
 
-        <article class="card">
-          <h2 data-i18n="settings.mqtt.title"></h2>
+        <article class="card" id="mqtt-ha-card">
+          <div class="card-head">
+            <h2 data-i18n="settings.mqtt.title"></h2>
+            <span id="ha-status-badge" class="badge">—</span>
+          </div>
           <label class="check"><input id="cfg-mqttEnabled" type="checkbox"> <span data-i18n="settings.mqtt.enabled"></span></label>
           <div class="grid-2">
-            <div class="field"><label for="cfg-mqttHost" data-i18n="settings.mqtt.host"></label><input id="cfg-mqttHost" type="text" maxlength="64"></div>
+            <div class="field">
+              <label for="cfg-mqttHost" data-i18n="settings.mqtt.host"></label>
+              <input id="cfg-mqttHost" type="text" maxlength="64" placeholder="homeassistant.local">
+              <span class="hint" data-i18n="settings.mqtt.host_hint"></span>
+            </div>
             <div class="field"><label for="cfg-mqttPort" data-i18n="settings.mqtt.port"></label><input id="cfg-mqttPort" type="number" min="1" max="65535"></div>
             <div class="field"><label for="cfg-mqttUser" data-i18n="settings.mqtt.user"></label><input id="cfg-mqttUser" type="text" maxlength="32"></div>
-            <div class="field"><label for="cfg-mqttPass" data-i18n="settings.mqtt.pass"></label><input id="cfg-mqttPass" type="password" maxlength="64" autocomplete="new-password"></div>
+            <div class="field">
+              <label for="cfg-mqttPass" data-i18n="settings.mqtt.pass"></label>
+              <span class="hint" data-i18n="settings.wifi.password_keep"></span>
+              <input id="cfg-mqttPass" type="password" maxlength="64" autocomplete="new-password">
+            </div>
             <div class="field"><label for="cfg-mqttBaseTopic" data-i18n="settings.mqtt.base_topic"></label><input id="cfg-mqttBaseTopic" type="text" maxlength="48"></div>
             <div class="field">
               <label for="cfg-mqttIntervalPreset" data-i18n="settings.mqtt.interval"></label>
@@ -255,41 +266,40 @@
           </div>
           <label class="check"><input id="cfg-mqttRetain" type="checkbox"> <span data-i18n="settings.mqtt.retain"></span></label>
           <label class="check"><input id="cfg-haDiscoveryEnabled" type="checkbox"> <span data-i18n="settings.mqtt.ha_enabled"></span></label>
-          <div class="field"><label for="cfg-haDiscoveryPrefix" data-i18n="settings.mqtt.ha_prefix"></label><input id="cfg-haDiscoveryPrefix" type="text" maxlength="32"></div>
-          <label class="check"><input id="cfg-mqttTlsEnabled" type="checkbox"> <span data-i18n="settings.mqtt.tls_enabled"></span></label>
-          <p id="mqtt-tls-unsupported" class="hint" hidden data-i18n="settings.mqtt.tls_unsupported_hint"></p>
-          <div id="mqtt-tls-fields" hidden>
-            <label class="check"><input id="cfg-mqttTlsInsecure" type="checkbox"> <span data-i18n="settings.mqtt.tls_insecure"></span></label>
-            <div class="field"><label for="cfg-mqttTlsFingerprint" data-i18n="settings.mqtt.tls_fingerprint"></label><input id="cfg-mqttTlsFingerprint" type="text" maxlength="64"></div>
-            <div class="field"><label for="cfg-mqttCaCert" data-i18n="settings.mqtt.tls_ca"></label><textarea id="cfg-mqttCaCert" rows="4" maxlength="1535"></textarea></div>
-          </div>
-        </article>
-
-        <article class="card" id="ha-editor-card">
-          <div class="card-head">
-            <h2 data-i18n="settings.ha.title"></h2>
-            <span id="ha-status-badge" class="badge">—</span>
-          </div>
-          <p class="muted" data-i18n="settings.ha.connect_hint"></p>
+          <p class="hint" data-i18n="settings.ha.connect_hint"></p>
           <div class="btn-row">
             <button type="button" class="btn primary" id="btn-ha-connect" data-i18n="settings.ha.connect_btn"></button>
-            <a class="btn" id="btn-ha-open" href="https://my.home-assistant.io/redirect/config_flow_start/?domain=mqtt" target="_blank" rel="noopener noreferrer" data-i18n="settings.ha.open_ha"></a>
+            <a class="btn" id="btn-ha-open" href="https://my.home-assistant.io/redirect/integration/?domain=mqtt" target="_blank" rel="noopener noreferrer" data-i18n="settings.ha.open_ha"></a>
           </div>
           <p id="ha-connect-msg" class="muted"></p>
-          <div class="field ha-yaml-head">
-            <label for="ha-yaml-mode" data-i18n="settings.ha.yaml_title"></label>
-            <select id="ha-yaml-mode">
-              <option value="mqtt" data-i18n="settings.ha.yaml_mode_mqtt"></option>
-              <option value="rest" data-i18n="settings.ha.yaml_mode_rest"></option>
-            </select>
-          </div>
-          <p id="ha-yaml-rest-pin-warn" class="alert warn" hidden data-i18n="settings.ha.yaml_rest_pin_warn"></p>
-          <textarea id="ha-yaml-editor" class="yaml-editor" rows="16" spellcheck="false" aria-label="Home Assistant YAML"></textarea>
-          <div class="btn-row ha-yaml-actions">
-            <button type="button" class="btn small" id="btn-ha-yaml-copy" data-i18n="common.copy"></button>
-            <button type="button" class="btn small" id="btn-ha-yaml-download" data-i18n="settings.ha.yaml_download"></button>
-            <button type="button" class="btn small ghost" id="btn-ha-yaml-regen" data-i18n="settings.ha.yaml_regen"></button>
-          </div>
+          <details class="sub-details">
+            <summary data-i18n="settings.mqtt.advanced"></summary>
+            <div class="field"><label for="cfg-haDiscoveryPrefix" data-i18n="settings.mqtt.ha_prefix"></label><input id="cfg-haDiscoveryPrefix" type="text" maxlength="32"></div>
+            <label class="check"><input id="cfg-mqttTlsEnabled" type="checkbox"> <span data-i18n="settings.mqtt.tls_enabled"></span></label>
+            <p id="mqtt-tls-unsupported" class="hint" hidden data-i18n="settings.mqtt.tls_unsupported_hint"></p>
+            <div id="mqtt-tls-fields" hidden>
+              <label class="check"><input id="cfg-mqttTlsInsecure" type="checkbox"> <span data-i18n="settings.mqtt.tls_insecure"></span></label>
+              <div class="field"><label for="cfg-mqttTlsFingerprint" data-i18n="settings.mqtt.tls_fingerprint"></label><input id="cfg-mqttTlsFingerprint" type="text" maxlength="64"></div>
+              <div class="field"><label for="cfg-mqttCaCert" data-i18n="settings.mqtt.tls_ca"></label><textarea id="cfg-mqttCaCert" rows="4" maxlength="1535"></textarea></div>
+            </div>
+          </details>
+          <details class="sub-details" id="ha-yaml-details">
+            <summary data-i18n="settings.ha.yaml_summary"></summary>
+            <p class="alert info" data-i18n="settings.ha.yaml_manual_note"></p>
+            <div class="field ha-yaml-head">
+              <label for="ha-yaml-mode" data-i18n="settings.ha.yaml_title"></label>
+              <select id="ha-yaml-mode">
+                <option value="mqtt" data-i18n="settings.ha.yaml_mode_mqtt"></option>
+                <option value="rest" data-i18n="settings.ha.yaml_mode_rest"></option>
+              </select>
+            </div>
+            <p id="ha-yaml-rest-pin-warn" class="alert warn" hidden data-i18n="settings.ha.yaml_rest_pin_warn"></p>
+            <textarea id="ha-yaml-editor" class="yaml-editor" rows="16" spellcheck="false" readonly aria-label="Home Assistant YAML"></textarea>
+            <div class="btn-row ha-yaml-actions">
+              <button type="button" class="btn small" id="btn-ha-yaml-copy" data-i18n="common.copy"></button>
+              <button type="button" class="btn small" id="btn-ha-yaml-download" data-i18n="settings.ha.yaml_download"></button>
+            </div>
+          </details>
         </article>
 
         <article class="card">

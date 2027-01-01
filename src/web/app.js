@@ -58,7 +58,6 @@
   let isLocked = false;
   let lastNodeId = 'lumiwatt';
   let lastDeviceIp = location.hostname || 'lumiwatt.local';
-  let haYamlDirty = false;
   let statusTimer = null;
   let statusInFlight = false;
 
@@ -154,6 +153,30 @@
     return String(str ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   }
 
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_) {}
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (_) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
   function generateHaYaml() {
     const mode = $('ha-yaml-mode').value || 'mqtt';
     const name = ($('cfg-deviceName').value || 'LumiWatt').trim();
@@ -172,73 +195,74 @@
         '    sensor:',
         `      - name: "${yamlEsc(name)} Power"`,
         `        unique_id: "${yamlEsc(lastNodeId)}_rest_power"`,
-        '        value_template: "{{ value_json.meter.powerW }}"',
+        '        value_template: "{{ value_json.meter.powerW if value_json.meter.powerW is number else none }}"',
         '        unit_of_measurement: "W"',
         '        device_class: power',
         '        state_class: measurement',
+        '        suggested_display_precision: 0',
         `      - name: "${yamlEsc(name)} Import"`,
         `        unique_id: "${yamlEsc(lastNodeId)}_rest_import"`,
-        '        value_template: "{{ value_json.meter.importKwh }}"',
+        '        value_template: "{{ value_json.meter.importKwh if value_json.meter.importKwh is number else none }}"',
         '        unit_of_measurement: "kWh"',
         '        device_class: energy',
-        '        state_class: total_increasing'
+        '        state_class: total_increasing',
+        '        suggested_display_precision: 3'
       ];
       if (!hideExport) {
         lines.push(
           `      - name: "${yamlEsc(name)} Export"`,
           `        unique_id: "${yamlEsc(lastNodeId)}_rest_export"`,
-          '        value_template: "{{ value_json.meter.exportKwh }}"',
+          '        value_template: "{{ value_json.meter.exportKwh if value_json.meter.exportKwh is number else none }}"',
           '        unit_of_measurement: "kWh"',
           '        device_class: energy',
-          '        state_class: total_increasing'
+          '        state_class: total_increasing',
+          '        suggested_display_precision: 3'
         );
       }
       return lines.join('\n');
     }
 
     const lines = [
-      '# Home Assistant configuration.yaml (MQTT)',
+      '# Home Assistant configuration.yaml (manual MQTT — only if Auto-Discovery is off)',
       'mqtt:',
       '  sensor:',
       `    - name: "${yamlEsc(name)} Power"`,
-      `      unique_id: "${yamlEsc(lastNodeId)}_power"`,
+      `      unique_id: "${yamlEsc(lastNodeId)}_manual_power"`,
       `      state_topic: "${yamlEsc(baseTopic)}/state"`,
       `      availability_topic: "${yamlEsc(baseTopic)}/status"`,
-      '      value_template: "{{ value_json.powerW }}"',
+      '      value_template: "{{ value_json.powerW if value_json.powerW is number else none }}"',
       '      unit_of_measurement: "W"',
       '      device_class: power',
       '      state_class: measurement',
+      '      suggested_display_precision: 0',
       `    - name: "${yamlEsc(name)} Import"`,
-      `      unique_id: "${yamlEsc(lastNodeId)}_import"`,
+      `      unique_id: "${yamlEsc(lastNodeId)}_manual_import"`,
       `      state_topic: "${yamlEsc(baseTopic)}/state"`,
       `      availability_topic: "${yamlEsc(baseTopic)}/status"`,
-      '      value_template: "{{ value_json.importKwh }}"',
+      '      value_template: "{{ value_json.importKwh if value_json.importKwh is number else none }}"',
       '      unit_of_measurement: "kWh"',
       '      device_class: energy',
-      '      state_class: total_increasing'
+      '      state_class: total_increasing',
+      '      suggested_display_precision: 3'
     ];
     if (!hideExport) {
       lines.push(
         `    - name: "${yamlEsc(name)} Export"`,
-        `      unique_id: "${yamlEsc(lastNodeId)}_export"`,
+        `      unique_id: "${yamlEsc(lastNodeId)}_manual_export"`,
         `      state_topic: "${yamlEsc(baseTopic)}/state"`,
         `      availability_topic: "${yamlEsc(baseTopic)}/status"`,
-        '      value_template: "{{ value_json.exportKwh }}"',
+        '      value_template: "{{ value_json.exportKwh if value_json.exportKwh is number else none }}"',
         '      unit_of_measurement: "kWh"',
         '      device_class: energy',
-        '      state_class: total_increasing'
+        '      state_class: total_increasing',
+        '      suggested_display_precision: 3'
       );
     }
     return lines.join('\n');
   }
 
-  function refreshHaYaml(force = false) {
-    if (force || !haYamlDirty) {
-      $('ha-yaml-editor').value = generateHaYaml();
-      if (force) haYamlDirty = false;
-    } else {
-      $('ha-yaml-rest-pin-warn').hidden = !(($('ha-yaml-mode').value || 'mqtt') === 'rest' && $('cfg-webPinEnabled').checked);
-    }
+  function refreshHaYaml() {
+    $('ha-yaml-editor').value = generateHaYaml();
   }
 
   try {
@@ -333,14 +357,30 @@
       $('st-mqtt').className = 'status-card ' + (!mq.enabled ? '' : (mq.connected ? 'ok' : 'err'));
       $('st-mqtt-val').textContent = !mq.enabled ? t('common.disabled') : (mq.connected ? t('common.connected') : t('common.disconnected'));
       const tlsText = mq.tls ? t('status.tls_on') : t('status.tls_off');
-      $('st-mqtt-sub').textContent = mq.enabled
-        ? (mq.intervalSec ? `${t('status.interval_short', { sec: nf0.format(mq.intervalSec) })} · ${tlsText}` : tlsText)
-        : '';
+      if (!mq.enabled) {
+        $('st-mqtt-sub').textContent = '';
+      } else if (!mq.connected && mq.lastErrorKey) {
+        $('st-mqtt-sub').textContent = t(mq.lastErrorKey);
+      } else {
+        $('st-mqtt-sub').textContent = mq.intervalSec
+          ? `${t('status.interval_short', { sec: nf0.format(mq.intervalSec) })} · ${tlsText}`
+          : tlsText;
+      }
       const haBadge = $('ha-status-badge');
       if (haBadge) {
-        const haOk = !!(mq.connected && mq.discoveryPublished);
-        haBadge.textContent = haOk ? t('settings.ha.status_connected') : t('settings.ha.status_disconnected');
-        haBadge.className = 'badge ' + (haOk ? 'import' : '');
+        if (!mq.enabled) {
+          haBadge.textContent = t('common.disabled');
+          haBadge.className = 'badge';
+        } else if (mq.connected && mq.discoveryPublished) {
+          haBadge.textContent = t('settings.ha.status_connected');
+          haBadge.className = 'badge import';
+        } else if (mq.connected) {
+          haBadge.textContent = t('settings.ha.status_mqtt_only');
+          haBadge.className = 'badge export';
+        } else {
+          haBadge.textContent = mq.lastErrorKey ? t(mq.lastErrorKey) : t('settings.ha.status_disconnected');
+          haBadge.className = 'badge err';
+        }
       }
 
       $('st-sys').className = 'status-card ok';
@@ -440,12 +480,10 @@
     refreshHaYaml();
   });
 
-  $('ha-yaml-mode').addEventListener('change', () => refreshHaYaml(true));
-  $('ha-yaml-editor').addEventListener('input', () => { haYamlDirty = true; });
-  $('btn-ha-yaml-regen').addEventListener('click', () => refreshHaYaml(true));
+  $('ha-yaml-mode').addEventListener('change', () => refreshHaYaml());
   $('btn-ha-yaml-copy').addEventListener('click', async () => {
-    await navigator.clipboard.writeText($('ha-yaml-editor').value).catch(() => {});
-    showBanner(t('common.copied'));
+    const ok = await copyText($('ha-yaml-editor').value);
+    showBanner(ok ? t('common.copied') : t('common.copy_failed'), !ok);
   });
   $('btn-ha-yaml-download').addEventListener('click', () => {
     const blob = new Blob([$('ha-yaml-editor').value + '\n'], { type: 'text/yaml;charset=utf-8' });
@@ -477,11 +515,18 @@
           mqttPass: $('cfg-mqttPass').value,
           mqttBaseTopic: $('cfg-mqttBaseTopic').value.trim(),
           mqttIntervalSec: Number($('cfg-mqttIntervalSec').value) || 2,
-          haDiscoveryPrefix: $('cfg-haDiscoveryPrefix').value.trim()
+          mqttRetain: $('cfg-mqttRetain').checked,
+          haDiscoveryEnabled: true,
+          haDiscoveryPrefix: $('cfg-haDiscoveryPrefix').value.trim(),
+          hideExportInUi: $('cfg-hideExportInUi').checked,
+          mqttTlsEnabled: caps.tls ? $('cfg-mqttTlsEnabled').checked : false,
+          mqttTlsInsecure: $('cfg-mqttTlsInsecure').checked,
+          mqttTlsFingerprint: $('cfg-mqttTlsFingerprint').value.trim(),
+          mqttCaCert: $('cfg-mqttCaCert').value.trim()
         })
       });
       $('cfg-mqttEnabled').checked = true;
-      $('cfg-haDiscoveryEnabled').checked = true;
+      $('cfg-haDiscoveryEnabled').checked = res.haDiscoveryEnabled !== false;
       if (res.mqttHost) $('cfg-mqttHost').value = res.mqttHost;
       if (res.mqttPort) $('cfg-mqttPort').value = res.mqttPort;
       if (res.mqttBaseTopic) $('cfg-mqttBaseTopic').value = res.mqttBaseTopic;
@@ -492,8 +537,13 @@
       if (res.connected && res.discoveryPublished) {
         msg.textContent = t('settings.ha.connect_ok');
         showBanner(t('settings.ha.connect_ok'));
+      } else if (res.connected) {
+        msg.textContent = t('settings.ha.status_mqtt_only');
+        showBanner(t('settings.ha.status_mqtt_only'));
       } else {
-        const errText = res.errorKey ? t(res.errorKey) : t('settings.ha.connect_saved_offline');
+        const baseErr = res.errorKey ? t(res.errorKey) : t('settings.ha.connect_saved_offline');
+        const rcSuffix = (typeof res.mqttRc === 'number' && res.mqttRc !== 0) ? ` (rc=${res.mqttRc})` : '';
+        const errText = baseErr + rcSuffix;
         msg.textContent = errText;
         showBanner(errText, true);
       }
@@ -551,8 +601,8 @@
     }
   });
   $('btn-ir-copy').addEventListener('click', async () => {
-    await navigator.clipboard.writeText($('ir-raw-output').textContent).catch(() => {});
-    showBanner(t('common.copied'));
+    const ok = await copyText($('ir-raw-output').textContent);
+    showBanner(ok ? t('common.copied') : t('common.copy_failed'), !ok);
   });
 
   // Settings

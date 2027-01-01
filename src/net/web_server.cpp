@@ -319,6 +319,12 @@ void WebServerApp::handleStatus() {
     mq["tls"] = mqtt_.isTlsActive();
     mq["intervalSec"] = cfg.mqttIntervalSec;
     mq["discoveryPublished"] = mqtt_.isDiscoveryPublished();
+    mq["lastRc"] = mqtt_.lastRc();
+    if (cfg.mqttEnabled && !mqtt_.isConnected() && mqtt_.lastError() != ErrorCode::Ok) {
+        mq["lastErrorKey"] = errorKey(mqtt_.lastError());
+    } else {
+        mq["lastErrorKey"] = nullptr;
+    }
 
     String out;
     serializeJson(doc, out);
@@ -595,14 +601,38 @@ void WebServerApp::handleHaConnect() {
             if (doc["mqttIntervalSec"].is<int>() && doc["mqttIntervalSec"].as<int>() > 0) {
                 next.mqttIntervalSec = static_cast<uint16_t>(doc["mqttIntervalSec"].as<int>());
             }
+            if (doc["mqttRetain"].is<bool>()) {
+                next.mqttRetain = doc["mqttRetain"].as<bool>() ? 1 : 0;
+            }
+            if (doc["hideExportInUi"].is<bool>()) {
+                next.hideExportInUi = doc["hideExportInUi"].as<bool>() ? 1 : 0;
+            }
             if (doc["haDiscoveryPrefix"].is<const char*>() && strlen(doc["haDiscoveryPrefix"]) > 0) {
                 strlcpy(next.haDiscoveryPrefix, doc["haDiscoveryPrefix"], sizeof(next.haDiscoveryPrefix));
             }
+            if (doc["mqttTlsEnabled"].is<bool>()) {
+                next.mqttTlsEnabled = doc["mqttTlsEnabled"].as<bool>() ? 1 : 0;
+            }
+            if (doc["mqttTlsInsecure"].is<bool>()) {
+                next.mqttTlsInsecure = doc["mqttTlsInsecure"].as<bool>() ? 1 : 0;
+            }
+            if (doc["mqttTlsFingerprint"].is<const char*>()) {
+                strlcpy(next.mqttTlsFingerprint, doc["mqttTlsFingerprint"], sizeof(next.mqttTlsFingerprint));
+            }
+            if (doc["mqttCaCert"].is<const char*>()) {
+                strlcpy(next.mqttCaCert, doc["mqttCaCert"], sizeof(next.mqttCaCert));
+            }
+            next.haDiscoveryEnabled = doc["haDiscoveryEnabled"].is<bool>()
+                ? (doc["haDiscoveryEnabled"].as<bool>() ? 1 : 0)
+                : 1;
+        } else {
+            next.haDiscoveryEnabled = 1;
         }
+    } else {
+        next.haDiscoveryEnabled = 1;
     }
 
     next.mqttEnabled = 1;
-    next.haDiscoveryEnabled = 1;
     if (next.mqttHost[0] == '\0') {
         strlcpy(next.mqttHost, "homeassistant.local", sizeof(next.mqttHost));
     }
@@ -621,6 +651,12 @@ void WebServerApp::handleHaConnect() {
         sendJsonError(400, valErr);
         return;
     }
+#if !LUMIWATT_ENABLE_TLS
+    if (next.mqttTlsEnabled != 0) {
+        sendJsonError(400, ErrorCode::TlsUnsupported);
+        return;
+    }
+#endif
 
     config_.data() = next;
     if (!config_.save()) {
@@ -643,7 +679,9 @@ void WebServerApp::handleHaConnect() {
         connected = mqtt_.connectNow(config_.data(), ir_.reading(), nowMs, epoch, uptimeSec, wifi_.rssi());
         discovery = mqtt_.isDiscoveryPublished();
         if (!connected) {
-            errKey = errorKey(ErrorCode::MqttConnectFailed);
+            errKey = errorKey(mqtt_.lastError() != ErrorCode::Ok
+                ? mqtt_.lastError()
+                : ErrorCode::MqttConnectFailed);
         }
     }
 
@@ -653,6 +691,8 @@ void WebServerApp::handleHaConnect() {
     res["ok"] = true;
     res["connected"] = connected;
     res["discoveryPublished"] = discovery;
+    res["haDiscoveryEnabled"] = (next.haDiscoveryEnabled != 0);
+    res["mqttRc"] = mqtt_.lastRc();
     res["mqttHost"] = next.mqttHost;
     res["mqttPort"] = next.mqttPort;
     res["mqttBaseTopic"] = next.mqttBaseTopic;

@@ -514,6 +514,19 @@ void test_pin_sequencer_iskra_mt631() {
                           static_cast<int>(guard.start("5678", prof->pinTiming, true, false, 8, 10)));
 }
 
+void test_mqtt_rc_error_mapping() {
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::Ok), static_cast<int>(mapMqttRcToError(0)));
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::MqttBadCredentials), static_cast<int>(mapMqttRcToError(4)));
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::MqttUnauthorized), static_cast<int>(mapMqttRcToError(5)));
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::MqttBrokerUnreachable), static_cast<int>(mapMqttRcToError(-2)));
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::MqttBrokerUnreachable), static_cast<int>(mapMqttRcToError(-4)));
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::MqttBrokerUnreachable), static_cast<int>(mapMqttRcToError(3)));
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::MqttConnectFailed), static_cast<int>(mapMqttRcToError(-3)));
+    TEST_ASSERT_EQUAL_STRING("mqtt.error.bad_credentials", errorKey(ErrorCode::MqttBadCredentials));
+    TEST_ASSERT_EQUAL_STRING("mqtt.error.unauthorized", errorKey(ErrorCode::MqttUnauthorized));
+    TEST_ASSERT_EQUAL_STRING("mqtt.error.broker_unreachable", errorKey(ErrorCode::MqttBrokerUnreachable));
+}
+
 void test_ring_logger() {
     RingLogger log;
     log.setMinLevel(LogLevel::Info);
@@ -573,6 +586,7 @@ int main() {
     RUN_TEST(test_web_pin_validation_and_constant_time);
     RUN_TEST(test_config_v1_to_v2_migration);
     RUN_TEST(test_mqtt_interval_validation);
+    RUN_TEST(test_mqtt_rc_error_mapping);
     RUN_TEST(test_ring_logger);
     return UNITY_END();
 }

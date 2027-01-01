@@ -27,6 +27,8 @@ public:
     void getNodeId(char* out, size_t outSize) const;
     bool isDiscoveryPublished() const { return discoveryPublished_; }
     bool isConnected();
+    ErrorCode lastError() const { return lastError_; }
+    int lastRc() const { return lastRc_; }
 #if LUMIWATT_ENABLE_TLS
     bool isTlsActive() const { return tlsClient_ != nullptr; }
 #else
@@ -34,7 +36,9 @@ public:
 #endif
 
 private:
+    void disconnectGracefully();
     void releaseTls();
+    void onMessage(const char* topic, const uint8_t* payload, unsigned int length);
     bool ensureClient(const ConfigData& cfg);
     bool attemptConnect(const ConfigData& cfg, uint32_t utcEpoch, uint32_t uptimeSec);
     void buildNodeId(const ConfigData& cfg, char* out, size_t outSize) const;
@@ -50,8 +54,13 @@ private:
 #endif
     PubSubClient mqtt_;
     bool discoveryPublished_;
+    bool birthPending_;
+    ErrorCode lastError_;
+    int lastRc_;
     uint32_t lastReconnectMs_;
     uint32_t lastPublishMs_;
+    char lastLwtTopic_[96];
+    char birthTopic_[96];
 };
 
 } // namespace lumiwatt
