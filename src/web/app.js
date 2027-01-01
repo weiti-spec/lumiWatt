@@ -149,7 +149,8 @@
   let timeSyncedOnce = false;
   let lastHistory = null;
   let showExport = true;
-  let caps = { tls: true, ota: true };
+  let caps = { tls: true, ota: true, maxUploadBytes: 0 };
+  let otaBusy = false;
 
   function applyCapabilities() {
     if (!caps.tls) {
@@ -179,6 +180,7 @@
   }
 
   async function loadStatus() {
+    if (otaBusy) return;
     try {
       const s = await api('/api/status');
       $('device-title').textContent = s.deviceName || t('app.title');
@@ -186,7 +188,8 @@
       if (s.capabilities) {
         caps = {
           tls: s.capabilities.tls !== false,
-          ota: s.capabilities.ota !== false
+          ota: s.capabilities.ota !== false,
+          maxUploadBytes: Number(s.capabilities.maxUploadBytes || 0)
         };
         applyCapabilities();
       }
@@ -476,6 +479,7 @@
   // OTA check/install/manual upload
   $('btn-ota-check').addEventListener('click', async () => {
     $('ota-status').textContent = t('common.loading');
+    otaBusy = true;
     try {
       const res = await api('/api/system/ota', {
         method: 'POST',
@@ -491,10 +495,13 @@
       }
     } catch (err) {
       $('ota-status').textContent = err.message;
+    } finally {
+      otaBusy = false;
     }
   });
 
   $('btn-ota-install').addEventListener('click', async () => {
+    otaBusy = true;
     try {
       await api('/api/system/ota', {
         method: 'POST',
@@ -504,6 +511,8 @@
       showBanner(t('settings.ota.installing'));
     } catch (err) {
       showBanner(err.message, true);
+    } finally {
+      otaBusy = false;
     }
   });
 
@@ -511,13 +520,26 @@
     e.preventDefault();
     const file = $('ota-file').files[0];
     if (!file) return;
+    if (caps.maxUploadBytes > 0 && file.size > caps.maxUploadBytes) {
+      showBanner(t('ota.error.too_large_use_updater', {
+        size: nf0.format(Math.ceil(file.size / 1024)),
+        max: nf0.format(Math.floor(caps.maxUploadBytes / 1024))
+      }), true);
+      return;
+    }
     const fd = new FormData();
     fd.append('firmware', file);
+    const btn = $('btn-ota-upload');
+    btn.disabled = true;
+    otaBusy = true;
     try {
       await api('/api/system/ota', { method: 'POST', body: fd });
       showBanner(t('settings.ota.installing'));
     } catch (err) {
       showBanner(err.message, true);
+    } finally {
+      otaBusy = false;
+      btn.disabled = false;
     }
   });
 

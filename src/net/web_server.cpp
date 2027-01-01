@@ -8,6 +8,7 @@
 #if LUMIWATT_ENABLE_OTA
 #include <Updater.h>
 #endif
+#include <memory>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -141,6 +142,7 @@ void WebServerApp::handleStatus() {
     JsonObject cap = doc["capabilities"].to<JsonObject>();
     cap["tls"] = (LUMIWATT_ENABLE_TLS != 0);
     cap["ota"] = (LUMIWATT_ENABLE_OTA != 0);
+    cap["maxUploadBytes"] = LUMIWATT_ENABLE_OTA ? (ESP.getFreeSketchSpace() & 0xFFFFF000) : 0;
     char ts[24];
     if (formatUtcIso8601(epoch, ts, sizeof(ts))) {
         doc["timestamp"] = ts;
@@ -339,9 +341,13 @@ void WebServerApp::handlePostConfig() {
         return;
     }
 
-    // static: ConfigData is ~2.7 KB and must not live on the 4 KB ESP8266 cont stack.
-    static ConfigData next;
-    next = config_.data();
+    // Transient heap allocation avoids 4 KB ESP8266 cont stack overflow and permanent BSS use.
+    std::unique_ptr<ConfigData> nextPtr(new ConfigData(config_.data()));
+    if (!nextPtr) {
+        sendJsonError(500, ErrorCode::StorageIoFailed);
+        return;
+    }
+    ConfigData& next = *nextPtr;
     if (doc["deviceName"].is<const char*>()) strlcpy(next.deviceName, doc["deviceName"], sizeof(next.deviceName));
     if (doc["wifiSsid"].is<const char*>()) {
         strlcpy(next.wifiSsid, doc["wifiSsid"], sizeof(next.wifiSsid));
@@ -488,6 +494,9 @@ void WebServerApp::handleOtaJson() {
     const uint32_t uptime = millis() / 1000UL;
 
     if (strcmp(action, "check") == 0) {
+        if (config_.data().mqttTlsEnabled != 0) {
+            mqtt_.reconfigure(config_.data());
+        }
         const ErrorCode err = ota_.checkManifest(targetLang, epoch, uptime);
         if (err != ErrorCode::Ok) {
             sendJsonError(502, err);
@@ -508,6 +517,9 @@ void WebServerApp::handleOtaJson() {
         return;
     }
     if (strcmp(action, "install") == 0) {
+        if (config_.data().mqttTlsEnabled != 0) {
+            mqtt_.reconfigure(config_.data());
+        }
         bool reboot = false;
         const ErrorCode err = ota_.installUpdate(targetLang, epoch, uptime, reboot);
         if (err != ErrorCode::Ok) {
@@ -530,17 +542,23 @@ void WebServerApp::handleOtaUpload() {
 #else
     HTTPUpload& upload = server_.upload();
     if (upload.status == UPLOAD_FILE_START) {
+        if (Update.isRunning()) {
+            Update.end(false);
+        }
         uploadOk_ = false;
-        const size_t maxSize = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
-        uploadOk_ = Update.begin(maxSize, U_FLASH);
+        const size_t maxSize = ESP.getFreeSketchSpace() & 0xFFFFF000;
+        uploadOk_ = (maxSize > 0) && Update.begin(maxSize, U_FLASH);
     } else if (upload.status == UPLOAD_FILE_WRITE && uploadOk_) {
         if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
+            Update.end(false);
             uploadOk_ = false;
         }
     } else if (upload.status == UPLOAD_FILE_END && uploadOk_) {
         uploadOk_ = Update.end(true);
     } else if (upload.status == UPLOAD_FILE_ABORTED) {
-        Update.end(false);
+        if (Update.isRunning()) {
+            Update.end(false);
+        }
         uploadOk_ = false;
     }
 #endif
