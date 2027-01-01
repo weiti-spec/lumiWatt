@@ -2,17 +2,19 @@
 
 Schlanke, spezialisierte Open-Source-Firmware für IR-Stromzähler-Leseköpfe auf Basis des **ESP-01S (1 MB Flash)**.
 
-LumiWatt ersetzt umständliche Tasmota-SML-Skripte durch eine übersichtliche Plug-&-Play-Lösung mit lokaler Weboberfläche, 24h-Verlauf und direkter Home-Assistant-Integration.
+LumiWatt ersetzt umständliche Tasmota-SML-Skripte durch eine übersichtliche Plug-&-Play-Lösung mit schneller, reiner Live-Weboberfläche, einstellbaren Sendeintervallen und direkter Home-Assistant-Integration.
 
-> **Status:** Firmware **v0.1.6** implementiert — Architektur- und Funktionskonzept unter [docs/concept/conzept_v.3.md](docs/concept/conzept_v.3.md), Entwickler-Wiki unter [docs/wiki/INDEX.md](docs/wiki/INDEX.md).
+> **Status:** Firmware **v0.2.1** implementiert — Entwickler-Wiki (OKF v0.2) unter [docs/wiki/index.md](docs/wiki/index.md), Agenten-Schema unter [AGENTS.md](AGENTS.md), Original-Konzept (Rohquelle) unter [docs/raw/concept/conzept_v.3.md](docs/raw/concept/conzept_v.3.md).
 
 ## Geplante Kernfunktionen
 
-- **Zero-Graphics-Weboberfläche:** Schlanke, gecachte SPA mit reinen JSON-APIs; alle 24h-Diagramme werden direkt im Browser des Endanwenders (HTML5 `<canvas>`) gezeichnet.
+- **Schnelle Live-Weboberfläche (ohne Historie):** Schlanke, gecachte SPA mit reinen JSON-APIs und direkter Anzeige der Live-Werte (Momentanleistung, Bezug `1.8.0`, Einspeisung `2.8.0`). Standard-Aktualisierung **1 s** (wählbar `1 / 2 / 5 / 10 s`).
 - **Mehrsprachigkeit (ein Build pro Sprache):** Alle fünf Sprachen (`de, en, fr, es, it`) werden als eigene, schlanke Release-Builds (`lumiwatt-<lang>.bin`) veröffentlicht — inkl. sprachpassendem Auto-Update und verlustfreiem Sprachwechsel per OTA.
-- **Live-Werte & 24h-Verlauf:** Momentanleistung (W), Bezug (`1.8.0`) und Einspeisung (`2.8.0`) in kWh mit 15-Minuten-Auflösung (96 Werte) und flash-schonender stündlicher Sicherung.
+- **Konfigurierbare Sendeintervalle:** MQTT-Sendeintervall standardmäßig **2 s** mit sinnvollen Voreinstellungen (`1, 2, 5, 10, 15, 30, 60, 300 s`) oder benutzerdefiniert (`1–3600 s`). Keine periodischen Flash-Schreibzyklen im Dauerbetrieb.
+- **Optionaler Web-UI-PIN-Schutz:** Standardmäßig deaktiviert, bei Bedarf in den Einstellungen aktivier- und änderbar (Standard-PIN **`123456`**, 4–12 Ziffern, serverseitige Token-Prüfung, 5× Power-Cycle hebt die Sperre im Notfall auf).
+- **Home Assistant 1-Klick-Verbindung & YAML-Editor:** Automatisch generierter, editierbarer `configuration.yaml`-Block (MQTT oder REST, Kopieren & `.yaml`-Download) sowie ein Button, der MQTT + Auto-Discovery sofort aktiviert und verbindet.
 - **WLAN-Vorkonfiguration in der `.bin`-Datei:** Eigene WLAN-Zugangsdaten können vor dem Flashen lokal per Browser (`tools/wifi-patcher.html`) oder Python-Skript (`tools/patch_wifi.py`) direkt in die Firmware gepatcht werden.
-- **Einstellungserhaltendes 2-Stufen-OTA:** Automatische Updates aus dem `main`-Branch unter `.release/` (der Legacy-Branch `releases` wird per Fast-Forward synchron gehalten). Nur die Firmware wird getauscht — alle Einstellungen und der 24h-Verlauf bleiben erhalten.
+- **Einstellungserhaltendes 2-Stufen-OTA:** Automatische Updates aus dem `main`-Branch unter `.release/` (der Legacy-Branch `releases` wird per Fast-Forward synchron gehalten). Nur die Firmware wird getauscht — alle Einstellungen bleiben erhalten.
 - **Smart Home & Sicherheit:** Home Assistant MQTT Auto-Discovery (Energy Dashboard) sowie **optional ein-/ausschaltbares MQTT-TLS** (ohne unnötigen RAM-Verbrauch bei deaktiviertem TLS).
 - **Zähler-PIN-Assistent:** Übertragung der 4-stelligen Netzbetreiber-PIN per IR-Sendediode (`GPIO1`) mit modellspezifischem Timing (PIN wird nicht dauerhaft gespeichert).
 - **Logging & Diagnose:** RAM-Ringpuffer-Log mit Web-Ansicht, `.txt`-Export, 5-Sekunden-IR-Raw-Capture und optionalem UDP-Syslog.
@@ -93,8 +95,9 @@ Im Tab **USB-Stick / Datei** lässt sich die (gepatchte) `.bin`-Datei per Speich
 ### 5. Selbst bauen & testen (Entwickler)
 
 ```sh
-# i18n-Vollständigkeit prüfen (de, en, fr, es, it)
+# i18n-Vollständigkeit prüfen (de, en, fr, es, it) und OKF-v0.2-Wiki validieren
 python scripts/test_i18n.py
+python scripts/validate_wiki.py
 
 # Native C++-Unit-Tests (1 MB & 512 KB Flash-Layout: SML/D0, CRC, Config, History, UTC)
 pio test -e native -e native_512k
@@ -149,5 +152,8 @@ Alle unterstützten ESP-01-Modelle nutzen die standardmäßige Volkszähler-komp
 
 ## Dokumentation
 
-- [Konzept v3 (docs/concept/conzept_v.3.md)](docs/concept/conzept_v.3.md)
-- [ADR-0001: Projekt-, Architektur- und Qualitätsstandards (docs/adr/ADR-0001-projektstandards.md)](docs/adr/ADR-0001-projektstandards.md)
+- [Entwickler-Wiki (OKF v0.2): docs/wiki/index.md](docs/wiki/index.md)
+- [Wiki-Änderungsprotokoll: docs/wiki/log.md](docs/wiki/log.md)
+- [Agenten-Schema & LLM-Wiki-Workflows (AGENTS.md)](AGENTS.md)
+- [ADR-0001: Projekt-, Architektur- und Qualitätsstandards](docs/wiki/decisions/adr-0001-project-standards.md)
+- [Original-Konzept v3 (unveränderliche Rohquelle)](docs/raw/concept/conzept_v.3.md)

@@ -6,7 +6,7 @@
   const nf0 = new Intl.NumberFormat(LANG, { maximumFractionDigits: 0 });
   const nf3 = new Intl.NumberFormat(LANG, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   const dtf = new Intl.DateTimeFormat(LANG, { dateStyle: 'short', timeStyle: 'medium' });
-  const tf = new Intl.DateTimeFormat(LANG, { hour: '2-digit', minute: '2-digit' });
+  const timeOnlyFmt = new Intl.DateTimeFormat(LANG, { timeStyle: 'medium' });
 
   const t = (key, vars = {}) => {
     let s = I18N[key] || key;
@@ -45,17 +45,62 @@
     return Number.isNaN(dt.getTime()) ? iso : dtf.format(dt);
   }
 
+  function getAuthToken() {
+    try { return sessionStorage.getItem('lw_auth_token') || ''; } catch (_) { return ''; }
+  }
+  function setAuthToken(tok) {
+    try {
+      if (tok) sessionStorage.setItem('lw_auth_token', tok);
+      else sessionStorage.removeItem('lw_auth_token');
+    } catch (_) {}
+  }
+
+  let isLocked = false;
+  let lastNodeId = 'lumiwatt';
+  let lastDeviceIp = location.hostname || 'lumiwatt.local';
+  let haYamlDirty = false;
+  let statusTimer = null;
+  let statusInFlight = false;
+
+  function setLocked(locked) {
+    isLocked = locked;
+    $('lock-screen').hidden = !locked;
+    const tabsEl = document.querySelector('.tabs');
+    if (tabsEl) tabsEl.hidden = locked;
+    document.querySelectorAll('.view').forEach((v) => {
+      if (locked) v.classList.remove('active');
+    });
+    if (locked) {
+      clearTimeout(statusTimer);
+      $('lock-error').hidden = true;
+      $('lock-pin-input').value = '';
+      $('lock-pin-input').focus();
+    } else {
+      const activeTab = document.querySelector('.tab.active');
+      const target = activeTab ? activeTab.dataset.tab : 'dashboard';
+      $(`view-${target}`).classList.add('active');
+    }
+  }
+
   async function api(path, opts = {}) {
-    const res = await fetch(path, opts);
+    const headers = Object.assign({}, opts.headers || {});
+    const tok = getAuthToken();
+    if (tok) headers['X-LumiWatt-Token'] = tok;
+    const res = await fetch(path, Object.assign({}, opts, { headers }));
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && path !== '/api/auth/login') {
+      setAuthToken('');
+      setLocked(true);
+      throw new Error(data.errorKey ? t(data.errorKey) : `HTTP ${res.status}`);
+    }
     if (!res.ok) throw new Error(data.errorKey ? t(data.errorKey) : `HTTP ${res.status}`);
     return data;
   }
 
   // Tabs
-  document.querySelectorAll('.tab').forEach((btn) => {
+  document.querySelectorAll('.tab[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.tab[data-tab]').forEach((b) => b.classList.remove('active'));
       document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
       btn.classList.add('active');
       $(`view-${btn.dataset.tab}`).classList.add('active');
@@ -64,93 +109,158 @@
     });
   });
 
-  // Canvas 24h chart
-  function drawBarChart(canvasId, tipId, values, lastBucketIso, colorVar) {
-    const canvas = $(canvasId);
-    const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
-    const width = canvas.clientWidth || 320;
-    const height = 170;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, width, height);
+  $('btn-lock').addEventListener('click', async () => {
+    await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    setAuthToken('');
+    setLocked(true);
+  });
 
-    const style = getComputedStyle(document.documentElement);
-    const barColor = style.getPropertyValue(colorVar).trim() || '#0a7f5a';
-    const muted = style.getPropertyValue('--muted').trim() || '#777';
-    const border = style.getPropertyValue('--border').trim() || '#ccc';
-
-    const valid = values.filter((v) => v !== null && v >= 0);
-    if (!valid.length) {
-      ctx.fillStyle = muted;
-      ctx.font = '13px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(t('dashboard.chart_no_data'), width / 2, height / 2);
+  $('lock-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!e.target.checkValidity()) {
+      const first = e.target.querySelector(':invalid');
+      if (first) first.focus();
       return;
     }
-
-    const padL = 42, padB = 22, padT = 10, padR = 8;
-    const cw = width - padL - padR;
-    const ch = height - padT - padB;
-    const maxV = Math.max(10, ...valid);
-
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(padL, padT);
-    ctx.lineTo(padL, padT + ch);
-    ctx.lineTo(padL + cw, padT + ch);
-    ctx.stroke();
-
-    ctx.fillStyle = muted;
-    ctx.font = '11px system-ui, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText(`${nf0.format(maxV)} Wh`, padL - 4, padT + 10);
-    ctx.fillText('0', padL - 4, padT + ch);
-
-    const step = cw / values.length;
-    ctx.fillStyle = barColor;
-    values.forEach((v, i) => {
-      if (v === null || v < 0) return;
-      const bh = (v / maxV) * ch;
-      const x = padL + i * step;
-      ctx.fillRect(x, padT + ch - bh, Math.max(1.5, step - 1), bh);
-    });
-
-    canvas._data = { values, lastBucketIso, padL, cw, step };
-    if (!canvas._bound) {
-      canvas._bound = true;
-      canvas.addEventListener('pointermove', (e) => {
-        const d = canvas._data;
-        const tip = $(tipId);
-        if (!d) return;
-        const r = canvas.getBoundingClientRect();
-        const idx = Math.floor((e.clientX - r.left - d.padL) / d.step);
-        if (idx < 0 || idx >= d.values.length || d.values[idx] === null) {
-          tip.hidden = true;
-          return;
-        }
-        let label = `#${idx + 1}`;
-        if (d.lastBucketIso) {
-          const endMs = new Date(d.lastBucketIso).getTime();
-          if (!Number.isNaN(endMs)) {
-            const slotMs = endMs - (d.values.length - 1 - idx) * 900000;
-            label = tf.format(new Date(slotMs));
-          }
-        }
-        tip.textContent = `${label}: ${nf0.format(d.values[idx])} Wh`;
-        tip.hidden = false;
+    const errEl = $('lock-error');
+    errEl.hidden = true;
+    try {
+      const res = await api('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: $('lock-pin-input').value })
       });
-      canvas.addEventListener('pointerleave', () => { $(tipId).hidden = true; });
+      if (res.token) {
+        setAuthToken(res.token);
+        $('btn-lock').hidden = false;
+      }
+      setLocked(false);
+      scheduleStatusPoll(0);
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.hidden = false;
+      $('lock-pin-input').select();
+    }
+  });
+
+  let timeSyncedOnce = false;
+  let caps = { tls: true, ota: true, maxUploadBytes: 0 };
+  let otaBusy = false;
+  let uiRefreshSec = 1;
+  const UI_REFRESH_OPTIONS = [1, 2, 5, 10];
+  const MQTT_INTERVAL_PRESETS = ['1', '2', '5', '10', '15', '30', '60', '300'];
+
+  function yamlEsc(str) {
+    return String(str ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  }
+
+  function generateHaYaml() {
+    const mode = $('ha-yaml-mode').value || 'mqtt';
+    const name = ($('cfg-deviceName').value || 'LumiWatt').trim();
+    const baseTopic = ($('cfg-mqttBaseTopic').value || 'lumiwatt').trim();
+    const intervalSec = Math.max(1, Number($('cfg-mqttIntervalSec').value) || 2);
+    const hideExport = $('cfg-hideExportInUi').checked;
+    const pinOn = $('cfg-webPinEnabled').checked;
+    $('ha-yaml-rest-pin-warn').hidden = !(mode === 'rest' && pinOn);
+
+    if (mode === 'rest') {
+      const lines = [
+        '# Home Assistant configuration.yaml (REST API)',
+        'rest:',
+        `  - resource: "http://${yamlEsc(lastDeviceIp)}/api/status"`,
+        `    scan_interval: ${intervalSec}`,
+        '    sensor:',
+        `      - name: "${yamlEsc(name)} Power"`,
+        `        unique_id: "${yamlEsc(lastNodeId)}_rest_power"`,
+        '        value_template: "{{ value_json.meter.powerW }}"',
+        '        unit_of_measurement: "W"',
+        '        device_class: power',
+        '        state_class: measurement',
+        `      - name: "${yamlEsc(name)} Import"`,
+        `        unique_id: "${yamlEsc(lastNodeId)}_rest_import"`,
+        '        value_template: "{{ value_json.meter.importKwh }}"',
+        '        unit_of_measurement: "kWh"',
+        '        device_class: energy',
+        '        state_class: total_increasing'
+      ];
+      if (!hideExport) {
+        lines.push(
+          `      - name: "${yamlEsc(name)} Export"`,
+          `        unique_id: "${yamlEsc(lastNodeId)}_rest_export"`,
+          '        value_template: "{{ value_json.meter.exportKwh }}"',
+          '        unit_of_measurement: "kWh"',
+          '        device_class: energy',
+          '        state_class: total_increasing'
+        );
+      }
+      return lines.join('\n');
+    }
+
+    const lines = [
+      '# Home Assistant configuration.yaml (MQTT)',
+      'mqtt:',
+      '  sensor:',
+      `    - name: "${yamlEsc(name)} Power"`,
+      `      unique_id: "${yamlEsc(lastNodeId)}_power"`,
+      `      state_topic: "${yamlEsc(baseTopic)}/state"`,
+      `      availability_topic: "${yamlEsc(baseTopic)}/status"`,
+      '      value_template: "{{ value_json.powerW }}"',
+      '      unit_of_measurement: "W"',
+      '      device_class: power',
+      '      state_class: measurement',
+      `    - name: "${yamlEsc(name)} Import"`,
+      `      unique_id: "${yamlEsc(lastNodeId)}_import"`,
+      `      state_topic: "${yamlEsc(baseTopic)}/state"`,
+      `      availability_topic: "${yamlEsc(baseTopic)}/status"`,
+      '      value_template: "{{ value_json.importKwh }}"',
+      '      unit_of_measurement: "kWh"',
+      '      device_class: energy',
+      '      state_class: total_increasing'
+    ];
+    if (!hideExport) {
+      lines.push(
+        `    - name: "${yamlEsc(name)} Export"`,
+        `      unique_id: "${yamlEsc(lastNodeId)}_export"`,
+        `      state_topic: "${yamlEsc(baseTopic)}/state"`,
+        `      availability_topic: "${yamlEsc(baseTopic)}/status"`,
+        '      value_template: "{{ value_json.exportKwh }}"',
+        '      unit_of_measurement: "kWh"',
+        '      device_class: energy',
+        '      state_class: total_increasing'
+      );
+    }
+    return lines.join('\n');
+  }
+
+  function refreshHaYaml(force = false) {
+    if (force || !haYamlDirty) {
+      $('ha-yaml-editor').value = generateHaYaml();
+      if (force) haYamlDirty = false;
+    } else {
+      $('ha-yaml-rest-pin-warn').hidden = !(($('ha-yaml-mode').value || 'mqtt') === 'rest' && $('cfg-webPinEnabled').checked);
     }
   }
 
-  let timeSyncedOnce = false;
-  let lastHistory = null;
-  let showExport = true;
-  let caps = { tls: true, ota: true, maxUploadBytes: 0 };
-  let otaBusy = false;
+  try {
+    const saved = Number(localStorage.getItem('lw_ui_refresh_sec'));
+    if (UI_REFRESH_OPTIONS.includes(saved)) uiRefreshSec = saved;
+  } catch (_) {}
+
+  function syncMqttIntervalUi(sec) {
+    const s = String(sec ?? 2);
+    const presetEl = $('cfg-mqttIntervalPreset');
+    const inputEl = $('cfg-mqttIntervalSec');
+    const wrapEl = $('mqtt-interval-custom-wrap');
+    if (MQTT_INTERVAL_PRESETS.includes(s)) {
+      presetEl.value = s;
+      inputEl.value = s;
+      wrapEl.hidden = true;
+    } else {
+      presetEl.value = 'custom';
+      inputEl.value = String(sec || 2);
+      wrapEl.hidden = false;
+    }
+  }
 
   function applyCapabilities() {
     if (!caps.tls) {
@@ -180,11 +290,15 @@
   }
 
   async function loadStatus() {
-    if (otaBusy) return;
+    if (statusInFlight || otaBusy) return;
+    statusInFlight = true;
     try {
       const s = await api('/api/status');
       $('device-title').textContent = s.deviceName || t('app.title');
       document.title = s.deviceName || t('app.title');
+      if (s.nodeId) lastNodeId = s.nodeId;
+      if (s.wifi && s.wifi.ip && s.wifi.ip !== '0.0.0.0') lastDeviceIp = s.wifi.ip;
+      $('btn-lock').hidden = !s.webPinEnabled;
       if (s.capabilities) {
         caps = {
           tls: s.capabilities.tls !== false,
@@ -218,7 +332,16 @@
       const mq = s.mqtt || {};
       $('st-mqtt').className = 'status-card ' + (!mq.enabled ? '' : (mq.connected ? 'ok' : 'err'));
       $('st-mqtt-val').textContent = !mq.enabled ? t('common.disabled') : (mq.connected ? t('common.connected') : t('common.disconnected'));
-      $('st-mqtt-sub').textContent = mq.enabled ? (mq.tls ? t('status.tls_on') : t('status.tls_off')) : '';
+      const tlsText = mq.tls ? t('status.tls_on') : t('status.tls_off');
+      $('st-mqtt-sub').textContent = mq.enabled
+        ? (mq.intervalSec ? `${t('status.interval_short', { sec: nf0.format(mq.intervalSec) })} · ${tlsText}` : tlsText)
+        : '';
+      const haBadge = $('ha-status-badge');
+      if (haBadge) {
+        const haOk = !!(mq.connected && mq.discoveryPublished);
+        haBadge.textContent = haOk ? t('settings.ha.status_connected') : t('settings.ha.status_disconnected');
+        haBadge.className = 'badge ' + (haOk ? 'import' : '');
+      }
 
       $('st-sys').className = 'status-card ok';
       $('st-sys-val').textContent = `v${s.version || '?'}`;
@@ -262,27 +385,124 @@
           pinStatus.hidden = true;
         }
       }
+      $('live-updated').textContent = t('dashboard.live_updated', { time: timeOnlyFmt.format(new Date()) });
     } catch (err) {
       showBanner(err.message, true);
+    } finally {
+      statusInFlight = false;
     }
   }
 
-  async function loadHistory() {
-    try {
-      const h = await api('/api/history');
-      lastHistory = h;
-      drawBarChart('chart-import', 'tip-import', h.importWh || [], h.lastBucketEpoch, '--accent');
-      if (showExport) {
-        drawBarChart('chart-export', 'tip-export', h.exportWh || [], h.lastBucketEpoch, '--export');
-      }
-    } catch (_) {}
+  function scheduleStatusPoll(delayMs = uiRefreshSec * 1000) {
+    clearTimeout(statusTimer);
+    if (document.hidden || isLocked) return;
+    statusTimer = setTimeout(async () => {
+      await loadStatus();
+      scheduleStatusPoll();
+    }, delayMs);
   }
 
-  $('toggle-export').addEventListener('click', () => {
-    showExport = !showExport;
-    $('export-chart-body').hidden = !showExport;
-    if (showExport && lastHistory) {
-      drawBarChart('chart-export', 'tip-export', lastHistory.exportWh || [], lastHistory.lastBucketEpoch, '--export');
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || isLocked) {
+      clearTimeout(statusTimer);
+    } else {
+      scheduleStatusPoll(0);
+    }
+  });
+
+  $('ui-refresh-sec').addEventListener('change', (e) => {
+    const val = Number(e.target.value);
+    if (UI_REFRESH_OPTIONS.includes(val)) {
+      uiRefreshSec = val;
+      try { localStorage.setItem('lw_ui_refresh_sec', String(val)); } catch (_) {}
+      scheduleStatusPoll(0);
+    }
+  });
+
+  $('cfg-mqttIntervalPreset').addEventListener('change', (e) => {
+    const val = e.target.value;
+    const inputEl = $('cfg-mqttIntervalSec');
+    const wrapEl = $('mqtt-interval-custom-wrap');
+    if (val === 'custom') {
+      wrapEl.hidden = false;
+      inputEl.focus();
+    } else {
+      wrapEl.hidden = true;
+      inputEl.value = val;
+    }
+    refreshHaYaml();
+  });
+
+  $('cfg-webPinEnabled').addEventListener('change', () => {
+    const on = $('cfg-webPinEnabled').checked;
+    $('web-pin-fields').hidden = !on;
+    if (!on) $('cfg-webPin').value = '';
+    refreshHaYaml();
+  });
+
+  $('ha-yaml-mode').addEventListener('change', () => refreshHaYaml(true));
+  $('ha-yaml-editor').addEventListener('input', () => { haYamlDirty = true; });
+  $('btn-ha-yaml-regen').addEventListener('click', () => refreshHaYaml(true));
+  $('btn-ha-yaml-copy').addEventListener('click', async () => {
+    await navigator.clipboard.writeText($('ha-yaml-editor').value).catch(() => {});
+    showBanner(t('common.copied'));
+  });
+  $('btn-ha-yaml-download').addEventListener('click', () => {
+    const blob = new Blob([$('ha-yaml-editor').value + '\n'], { type: 'text/yaml;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'lumiwatt-homeassistant.yaml';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  ['cfg-deviceName', 'cfg-mqttBaseTopic', 'cfg-mqttIntervalSec', 'cfg-hideExportInUi'].forEach((id) => {
+    $(id).addEventListener('input', () => refreshHaYaml());
+    $(id).addEventListener('change', () => refreshHaYaml());
+  });
+
+  $('btn-ha-connect').addEventListener('click', async () => {
+    const btn = $('btn-ha-connect');
+    const msg = $('ha-connect-msg');
+    btn.disabled = true;
+    msg.textContent = t('common.loading');
+    try {
+      const res = await api('/api/ha/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mqttHost: $('cfg-mqttHost').value.trim(),
+          mqttPort: Number($('cfg-mqttPort').value) || 1883,
+          mqttUser: $('cfg-mqttUser').value,
+          mqttPass: $('cfg-mqttPass').value,
+          mqttBaseTopic: $('cfg-mqttBaseTopic').value.trim(),
+          mqttIntervalSec: Number($('cfg-mqttIntervalSec').value) || 2,
+          haDiscoveryPrefix: $('cfg-haDiscoveryPrefix').value.trim()
+        })
+      });
+      $('cfg-mqttEnabled').checked = true;
+      $('cfg-haDiscoveryEnabled').checked = true;
+      if (res.mqttHost) $('cfg-mqttHost').value = res.mqttHost;
+      if (res.mqttPort) $('cfg-mqttPort').value = res.mqttPort;
+      if (res.mqttBaseTopic) $('cfg-mqttBaseTopic').value = res.mqttBaseTopic;
+      if (res.haDiscoveryPrefix) $('cfg-haDiscoveryPrefix').value = res.haDiscoveryPrefix;
+      if (res.nodeId) lastNodeId = res.nodeId;
+      $('cfg-mqttPass').value = '';
+      refreshHaYaml();
+      if (res.connected && res.discoveryPublished) {
+        msg.textContent = t('settings.ha.connect_ok');
+        showBanner(t('settings.ha.connect_ok'));
+      } else {
+        const errText = res.errorKey ? t(res.errorKey) : t('settings.ha.connect_saved_offline');
+        msg.textContent = errText;
+        showBanner(errText, true);
+      }
+      await loadStatus();
+    } catch (err) {
+      msg.textContent = err.message;
+      showBanner(err.message, true);
+    } finally {
+      btn.disabled = false;
     }
   });
 
@@ -350,6 +570,10 @@
       const setVal = (id, v) => { const el = $(id); if (el) el.value = v ?? ''; };
       const setChk = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
       setVal('cfg-deviceName', c.deviceName);
+      setChk('cfg-webPinEnabled', c.webPinEnabled);
+      $('web-pin-fields').hidden = !c.webPinEnabled;
+      setVal('cfg-webPin', '');
+      $('web-pin-default-note').hidden = !c.webPinIsDefault;
       setVal('cfg-wifiSsid', c.wifiSsid);
       setVal('cfg-wifiPass', '');
       setChk('cfg-wifiStaticIp', c.wifiStaticIp);
@@ -374,7 +598,7 @@
       setVal('cfg-mqttUser', c.mqttUser);
       setVal('cfg-mqttPass', '');
       setVal('cfg-mqttBaseTopic', c.mqttBaseTopic);
-      setVal('cfg-mqttIntervalSec', c.mqttIntervalSec);
+      syncMqttIntervalUi(c.mqttIntervalSec);
       setChk('cfg-mqttRetain', c.mqttRetain);
       setChk('cfg-haDiscoveryEnabled', c.haDiscoveryEnabled);
       setVal('cfg-haDiscoveryPrefix', c.haDiscoveryPrefix);
@@ -391,6 +615,7 @@
       setVal('cfg-otaTargetLang', c.otaTargetLang || LANG);
       applyCapabilities();
       updatePinHint();
+      refreshHaYaml(true);
     } catch (err) {
       showBanner(err.message, true);
     }
@@ -461,18 +686,29 @@
       syslogHost: $('cfg-syslogHost').value.trim(),
       syslogPort: Number($('cfg-syslogPort').value),
       otaMode: Number($('cfg-otaMode').value),
-      otaTargetLang: $('cfg-otaTargetLang').value
+      otaTargetLang: $('cfg-otaTargetLang').value,
+      webPinEnabled: $('cfg-webPinEnabled').checked,
+      webPin: $('cfg-webPin').value
     };
     try {
-      await api('/api/config', {
+      const res = await api('/api/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
+      if (res.token) {
+        setAuthToken(res.token);
+        $('btn-lock').hidden = false;
+      } else if (!payload.webPinEnabled) {
+        setAuthToken('');
+        $('btn-lock').hidden = true;
+      }
       showBanner(t('common.saved'));
       $('cfg-wifiPass').value = '';
       $('cfg-mqttPass').value = '';
       $('cfg-apPass').value = '';
+      $('cfg-webPin').value = '';
+      refreshHaYaml();
     } catch (err) {
       showBanner(err.message, true);
     }
@@ -633,15 +869,30 @@
   document.addEventListener('input', (e) => { if (e.target.hasAttribute('aria-invalid')) syncAria(e.target); });
   document.addEventListener('invalid', (e) => syncAria(e.target), true);
 
-  applyI18n();
-  loadStatus();
-  loadHistory();
-  setInterval(loadStatus, 2000);
-  setInterval(loadHistory, 60000);
-  window.addEventListener('resize', () => {
-    if (lastHistory) {
-      drawBarChart('chart-import', 'tip-import', lastHistory.importWh || [], lastHistory.lastBucketEpoch, '--accent');
-      if (showExport) drawBarChart('chart-export', 'tip-export', lastHistory.exportWh || [], lastHistory.lastBucketEpoch, '--export');
+  async function initAuth() {
+    try {
+      const res = await fetch('/api/auth/status', {
+        headers: getAuthToken() ? { 'X-LumiWatt-Token': getAuthToken() } : {}
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.deviceName) {
+        $('device-title').textContent = data.deviceName;
+        document.title = data.deviceName;
+      }
+      $('btn-lock').hidden = !data.pinEnabled;
+      if (data.pinEnabled && !data.authenticated) {
+        setLocked(true);
+      } else {
+        setLocked(false);
+        scheduleStatusPoll(0);
+      }
+    } catch (_) {
+      setLocked(false);
+      scheduleStatusPoll(0);
     }
-  });
+  }
+
+  applyI18n();
+  $('ui-refresh-sec').value = String(uiRefreshSec);
+  initAuth();
 })();

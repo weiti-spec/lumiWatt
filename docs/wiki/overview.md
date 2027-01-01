@@ -4,7 +4,7 @@ title: LumiWatt Projektüberblick
 description: Schlanke Open-Source-Firmware für IR-Stromzähler-Leseköpfe auf Basis der ESP-01-Familie.
 tags: [overview, esp8266, esp01, smart-meter, sml]
 status: stable
-generated: { by: antigravity/gemini, at: 2027-01-01T21:55:00Z }
+generated: { by: antigravity/gemini, at: 2027-01-01T22:25:00Z }
 sources:
   - id: concept-v3
     resource: ../raw/concept/conzept_v.3.md
@@ -36,12 +36,12 @@ sources:
 
 | Eigenschaft | Wert |
 | :--- | :--- |
-| **Firmware-Version (`platformio.ini`)** | `0.2.0`[^platformio-ini] |
-| **Letztes veröffentlichtes Release (`.release/latest.json`)** | `0.1.3` (`2027-01-01T00:53:34Z`)[^latest-json] |
+| **Firmware-Version (`platformio.ini`)** | `0.2.1`[^platformio-ini] |
+| **Letztes veröffentlichtes Release (`.release/latest.json`)** | `0.2.0` (`2027-01-01T22:21:32Z`)[^latest-json] |
 | **Verbindliche Standards** | [ADR-0001: Projektstandards](/decisions/adr-0001-project-standards.md)[^adr-0001] |
 | **Sprachen (1 Build pro Sprache)** | `de`, `en` (Fallback), `fr`, `es`, `it`[^adr-0001] |
 
-> **Hinweis:** Zwischen `platformio.ini` (`0.2.0`) und `.release/latest.json` (`0.1.3`) liegt die noch nicht in `.release/` veröffentlichte Versionsstufe `0.2.0` (Entfernung des 24h-Verlaufs, schnellere Live-Darstellung und konfigurierbare MQTT-Intervalle).
+> **Hinweis:** Zwischen `platformio.ini` (`0.2.1`) und `.release/latest.json` (`0.2.0`) liegt die noch nicht in `.release/` veröffentlichte Versionsstufe `0.2.1`, die `v0.2.0` (Web-UI-PIN-Schutz, Live-Dashboard ohne 24h-Verlauf, Home-Assistant-1-Klick/YAML-Editor) mit den SML-Parser-, OTA-Härtungs- und PIN-/InF-Sequencer-Fixes aus `v0.1.4–v0.1.6` zusammenführt.
 
 ## Navigation im Wissens-Bundle
 
