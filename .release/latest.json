@@ -1,44 +1,44 @@
 {
-  "version": "0.2.1",
-  "releasedAt": "2027-01-01T22:33:10Z",
+  "version": "0.2.2",
+  "releasedAt": "2027-01-01T23:29:01Z",
   "minUpdaterVersion": "0.1.0",
   "updater": {
-    "path": "v0.2.1/lumiwatt-updater.bin",
+    "path": "v0.2.2/lumiwatt-updater.bin",
     "size": 418704,
-    "sha256": "efcf4e81ddd44b5e417b928f3496027386a3bda47e968bd1a9c779167a3d7cfc"
+    "sha256": "cc0827e1d9c48a308945756d6f83133450ea9ab32b206ad3a689c1e7df47b894"
   },
   "languages": {
     "de": {
-      "path": "v0.2.1/lumiwatt-de.bin",
-      "size": 534928,
-      "sha256": "962ca2fa80797674b9f7c02b15fd4f91e16326ba5be503f488b50f6a1f16a385"
+      "path": "v0.2.2/lumiwatt-de.bin",
+      "size": 538224,
+      "sha256": "aa0f73820ed011d3355b76c04da1e8eb41bfc5e29fbe4943bed60f8dd0de95fb"
     },
     "en": {
-      "path": "v0.2.1/lumiwatt-en.bin",
-      "size": 534368,
-      "sha256": "3704cc706e97c833399f5b5be30cfb6eedd5ae6bb46551c16d227ad4ea1d596f"
+      "path": "v0.2.2/lumiwatt-en.bin",
+      "size": 537664,
+      "sha256": "0a33dc9ae92170569c295c3a8a830b998b7cc341a02e74d9473fe168b92450c4"
     },
     "fr": {
-      "path": "v0.2.1/lumiwatt-fr.bin",
-      "size": 534896,
-      "sha256": "e2f98061ad042811f67a242d8d26a1d6de5890de84156dab9493e99197c0d4bf"
+      "path": "v0.2.2/lumiwatt-fr.bin",
+      "size": 538224,
+      "sha256": "dbfbf2adaa5b75a51070e996d245a2fb3269c2e22542c5847f2a2e20d39a4fd9"
     },
     "es": {
-      "path": "v0.2.1/lumiwatt-es.bin",
-      "size": 534848,
-      "sha256": "b56d8823c4a66a429c9119a09c4aef05cad9f99060e31127ee72f3bfb3574c4a"
+      "path": "v0.2.2/lumiwatt-es.bin",
+      "size": 538160,
+      "sha256": "b6878efaecbdf35ab3351ca4a7c3afe091efbbe706f7e5578ee40648822f09bd"
     },
     "it": {
-      "path": "v0.2.1/lumiwatt-it.bin",
-      "size": 534688,
-      "sha256": "77424e32c1ffb96213c348b886908b79ae1afba8d4e4c08330882d786282d9a9"
+      "path": "v0.2.2/lumiwatt-it.bin",
+      "size": 538000,
+      "sha256": "340dde8851a7bc45fbfa37f568bc44d351f7617937a6890478e6cfa593e7b85d"
     }
   },
   "releaseNotes": {
-    "de": "LumiWatt v0.2.1",
-    "en": "LumiWatt v0.2.1",
-    "fr": "LumiWatt v0.2.1",
-    "es": "LumiWatt v0.2.1",
-    "it": "LumiWatt v0.2.1"
+    "de": "LumiWatt v0.2.2",
+    "en": "LumiWatt v0.2.2",
+    "fr": "LumiWatt v0.2.2",
+    "es": "LumiWatt v0.2.2",
+    "it": "LumiWatt v0.2.2"
   }
 }
