@@ -83,13 +83,19 @@ bool SmlParser::feedByte(uint8_t byte, uint32_t nowMs) {
                     if (escCount_ >= 8) {
                         escCount_ = 0;
                     }
-                } else if (byte == 0x01 && escCount_ == 4) {
-                    // Nested/re-synced start sequence: restart frame cleanly.
-                    if (len_ >= 8 && memcmp(&buf_[len_ - 5], kSmlStartSeq, 5) == 0) {
-                        // wait for remaining 0x01 bytes naturally
-                    }
-                    escCount_ = 0;
                 } else {
+                    escCount_ = 0;
+                }
+            }
+
+            if (byte == 0x01 && len_ > sizeof(kSmlStartSeq) &&
+                memcmp(&buf_[len_ - sizeof(kSmlStartSeq)], kSmlStartSeq, sizeof(kSmlStartSeq)) == 0) {
+                const bool escapedPrefix = (len_ >= 12) &&
+                    buf_[len_ - 12] == 0x1B && buf_[len_ - 11] == 0x1B &&
+                    buf_[len_ - 10] == 0x1B && buf_[len_ - 9] == 0x1B;
+                if (!escapedPrefix) {
+                    memcpy(buf_, kSmlStartSeq, sizeof(kSmlStartSeq));
+                    len_ = sizeof(kSmlStartSeq);
                     escCount_ = 0;
                 }
             }
@@ -155,6 +161,13 @@ bool SmlParser::parseTlvValue(const uint8_t* buf, size_t len, size_t& pos,
         return false;
     }
     uint8_t tl = buf[pos++];
+    if (tl == 0x00U) {
+        // SML 1.04 EndOfSmlMsg marker (6th element of SML_Message LIST(6)).
+        outType = 0;
+        outDataStart = static_cast<uint32_t>(pos);
+        outDataLen = 0;
+        return true;
+    }
     outType = static_cast<uint8_t>((tl >> 4) & 0x07U);
     uint32_t length = static_cast<uint32_t>(tl & 0x0FU);
     size_t tlBytes = 1;
@@ -188,6 +201,24 @@ bool SmlParser::parseTlvValue(const uint8_t* buf, size_t len, size_t& pos,
     return true;
 }
 
+bool SmlParser::skipListItems(const uint8_t* buf, size_t len, size_t& pos, uint32_t count, uint8_t depth) {
+    if (depth > 8) {
+        return false;
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+        uint8_t st = 0;
+        uint32_t sds = 0;
+        uint32_t sdl = 0;
+        if (!parseTlvValue(buf, len, pos, st, sds, sdl)) {
+            return false;
+        }
+        if (st == 7 && !skipListItems(buf, len, pos, sdl, static_cast<uint8_t>(depth + 1U))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool isSmlListEntry(const uint8_t* buf, size_t len, size_t entryStart, uint32_t entryCount) {
     if (entryCount != 7 || entryStart >= len) {
         return false;
@@ -212,25 +243,25 @@ bool SmlParser::parseListEntry(const uint8_t* buf, size_t len, size_t& pos,
 
     // 1: status (optional)
     if (!parseTlvValue(buf, len, pos, type, dStart, dLen)) return false;
-    // 2: valTime (optional, may be a list!)
+    if (type == 7) return false;
+
+    // 2: valTime (optional, may be a nested list)
     if (!parseTlvValue(buf, len, pos, type, dStart, dLen)) return false;
-    if (type == 7) {
-        for (uint32_t i = 0; i < dLen; ++i) {
-            uint8_t st = 0; uint32_t sds = 0, sdl = 0;
-            if (!parseTlvValue(buf, len, pos, st, sds, sdl)) return false;
-        }
-    }
+    if (type == 7 && !skipListItems(buf, len, pos, dLen, 0)) return false;
 
     // 3: unit (optional uint)
     if (!parseTlvValue(buf, len, pos, type, dStart, dLen)) return false;
+    if (type == 7) return false;
     uint64_t unit = (type == 6) ? readUnsignedInt(&buf[dStart], dLen) : 0;
 
-    // 4: scaler (optional int8)
+    // 4: scaler (optional int8; must not be a list, preventing SML_GetList.Res misparse)
     if (!parseTlvValue(buf, len, pos, type, dStart, dLen)) return false;
+    if (type == 7) return false;
     int8_t scaler = (type == 5 && dLen > 0) ? static_cast<int8_t>(readSignedInt(&buf[dStart], dLen)) : 0;
 
     // 5: value
     if (!parseTlvValue(buf, len, pos, type, dStart, dLen)) return false;
+    if (type == 7 && !skipListItems(buf, len, pos, dLen, 0)) return false;
     bool hasNum = false;
     double rawVal = 0.0;
     if (type == 5 && dLen > 0 && dLen <= 8) {
@@ -243,6 +274,7 @@ bool SmlParser::parseListEntry(const uint8_t* buf, size_t len, size_t& pos,
 
     // 6: valueSignature (optional)
     if (!parseTlvValue(buf, len, pos, type, dStart, dLen)) return false;
+    if (type == 7 && !skipListItems(buf, len, pos, dLen, 0)) return false;
 
     if (!hasNum) {
         return true;
@@ -288,11 +320,15 @@ bool SmlParser::scanList(const uint8_t* buf, size_t len, size_t& pos, uint8_t de
     }
 
     if (isSmlListEntry(buf, len, pos, dLen)) {
-        return parseListEntry(buf, len, pos,
-                              frameHasImport, frameImportKwh, frameImportIntOnly,
-                              frameHasExport, frameExportKwh,
-                              frameHasPower, framePowerW,
-                              frameHasFallbackPower, frameFallbackPowerW);
+        const size_t savedPos = pos;
+        if (parseListEntry(buf, len, pos,
+                           frameHasImport, frameImportKwh, frameImportIntOnly,
+                           frameHasExport, frameExportKwh,
+                           frameHasPower, framePowerW,
+                           frameHasFallbackPower, frameFallbackPowerW)) {
+            return true;
+        }
+        pos = savedPos;
     }
 
     for (uint32_t i = 0; i < dLen; ++i) {

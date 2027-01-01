@@ -156,6 +156,7 @@ void WebServerApp::handleStatus() {
     m["protocol"] = ir_.isD0Active() ? "d0" : "sml";
     m["validFrames"] = r.validFrames;
     m["crcErrors"] = r.crcErrors;
+    m["parseErrors"] = r.parseErrors;
     m["ageSec"] = (r.validFrames > 0) ? static_cast<int32_t>((nowMs - r.lastFrameMs) / 1000UL) : -1;
     m["hasPower"] = r.hasPower;
     m["powerW"] = r.powerW;
