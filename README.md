@@ -4,7 +4,7 @@ Schlanke, spezialisierte Open-Source-Firmware für IR-Stromzähler-Leseköpfe au
 
 LumiWatt ersetzt umständliche Tasmota-SML-Skripte durch eine übersichtliche Plug-&-Play-Lösung mit lokaler Weboberfläche, 24h-Verlauf und direkter Home-Assistant-Integration.
 
-> **Status:** Firmware **v0.1.5** implementiert — Architektur- und Funktionskonzept unter [docs/concept/conzept_v.3.md](docs/concept/conzept_v.3.md), Entwickler-Wiki unter [docs/wiki/INDEX.md](docs/wiki/INDEX.md).
+> **Status:** Firmware **v0.1.6** implementiert — Architektur- und Funktionskonzept unter [docs/concept/conzept_v.3.md](docs/concept/conzept_v.3.md), Entwickler-Wiki unter [docs/wiki/INDEX.md](docs/wiki/INDEX.md).
 
 ## Geplante Kernfunktionen
 

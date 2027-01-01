@@ -280,8 +280,14 @@
             <div id="err-pin" class="error-msg" data-i18n="validation.pin_digits"></div>
           </div>
           <label class="check"><input id="pin-inf" type="checkbox" checked> <span data-i18n="settings.pin.enable_inf"></span></label>
+          <label class="check"><input id="pin-disable" type="checkbox"> <span data-i18n="settings.pin.disable_pin"></span></label>
+          <div class="field">
+            <label for="pin-steps" data-i18n="settings.pin.inf_steps"></label>
+            <input id="pin-steps" type="number" min="0" max="20" value="0">
+          </div>
           <button type="submit" class="btn primary" data-i18n="settings.pin.send"></button>
         </form>
+        <p id="pin-status" class="muted" hidden></p>
       </article>
 
       <article class="card" id="ota-manual-card">

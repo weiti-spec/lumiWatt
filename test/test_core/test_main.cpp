@@ -8,6 +8,7 @@
 #include "core/hardware.h"
 #include "core/history.h"
 #include "core/meter_profiles.h"
+#include "core/pin_sequencer.h"
 #include "core/provisioning.h"
 #include "core/ring_logger.h"
 #include "core/sml_parser.h"
@@ -386,6 +387,68 @@ void test_history_buckets_and_append_rollover() {
     TEST_ASSERT_EQUAL_UINT16(250, reload.slots()[HISTORY_SLOTS - 1].importWh);
 }
 
+void test_pin_sequencer_iskra_mt631() {
+    struct Pulse {
+        uint32_t onMs;
+        uint32_t durMs;
+        uint32_t offAfterMs;
+    };
+
+    auto runSeq = [](const char* pin, bool enableInf, bool disablePin, uint8_t infSteps) -> std::vector<Pulse> {
+        const MeterProfile* prof = findMeterProfile("iskra_mt631");
+        PinSequencer seq;
+        TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::Ok),
+                              static_cast<int>(seq.start(pin, prof->pinTiming, enableInf, disablePin, infSteps, 0)));
+        std::vector<Pulse> pulses;
+        bool ledOn = false;
+        uint32_t curOn = 0;
+        uint32_t curOff = 0;
+        for (uint32_t t = 0; t <= 120000UL && seq.isActive(); t += 10UL) {
+            const PinStepOutput out = seq.step(t);
+            if (out.ledChanged) {
+                if (out.ledOn && !ledOn) {
+                    if (!pulses.empty()) {
+                        pulses.back().offAfterMs = t - curOff;
+                    }
+                    curOn = t;
+                    ledOn = true;
+                } else if (!out.ledOn && ledOn) {
+                    pulses.push_back({curOn, t - curOn, 0});
+                    curOff = t;
+                    ledOn = false;
+                }
+            }
+        }
+        TEST_ASSERT_FALSE(seq.isActive());
+        return pulses;
+    };
+
+    // 1. PIN "1023", 2-dir (12 steps to InF), disablePin=true
+    const auto p1 = runSeq("1023", true, true, 12);
+    TEST_ASSERT_EQUAL_UINT32(23, static_cast<uint32_t>(p1.size()));
+    TEST_ASSERT_EQUAL_UINT32(2200, p1[0].offAfterMs); // wake1 -> wake2
+    TEST_ASSERT_EQUAL_UINT32(900, p1[1].offAfterMs);  // wake2 -> digit0 (1) < 3000ms
+    TEST_ASSERT_EQUAL_UINT32(7200, p1[2].offAfterMs); // digit0 (1) confirm + skip digit1 (0) -> digit2
+    TEST_ASSERT_EQUAL_UINT32(5800, p1[20].durMs);     // InF confirm pulse
+    TEST_ASSERT_EQUAL_UINT32(5800, p1[22].durMs);     // PIn confirm pulse
+
+    // 2. PIN "0456" (leading zero), 1-dir (8 steps to InF), disablePin=false
+    const auto p2 = runSeq("0456", true, false, 8);
+    TEST_ASSERT_EQUAL_UINT32(26, static_cast<uint32_t>(p2.size()));
+    TEST_ASSERT_EQUAL_UINT32(3600, p2[1].offAfterMs); // wake2 -> digit1 (confirm leading 0)
+    TEST_ASSERT_EQUAL_UINT32(5800, p2[25].durMs);     // InF confirm pulse
+
+    // 3. Validation & busy rejection
+    const MeterProfile* prof = findMeterProfile("iskra_mt631");
+    PinSequencer guard;
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::PinInvalid),
+                          static_cast<int>(guard.start("12A4", prof->pinTiming, true, false, 8, 0)));
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::Ok),
+                          static_cast<int>(guard.start("1234", prof->pinTiming, true, false, 8, 0)));
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ErrorCode::PinBusy),
+                          static_cast<int>(guard.start("5678", prof->pinTiming, true, false, 8, 10)));
+}
+
 void test_ring_logger() {
     RingLogger log;
     log.setMinLevel(LogLevel::Info);
@@ -438,6 +501,7 @@ int main() {
     RUN_TEST(test_sml_pin_inf_inactive_hint);
     RUN_TEST(test_sml_parser_real_iskra_mt631_capture);
     RUN_TEST(test_sml_parser_resync_and_nested_valtime);
+    RUN_TEST(test_pin_sequencer_iskra_mt631);
     RUN_TEST(test_d0_parser);
     RUN_TEST(test_config_pingpong_and_powerloss);
     RUN_TEST(test_config_provisioning_priority_and_factory_reset);

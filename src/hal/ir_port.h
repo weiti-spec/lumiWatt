@@ -4,6 +4,7 @@
 #include "core/config.h"
 #include "core/d0_parser.h"
 #include "core/meter_profiles.h"
+#include "core/pin_sequencer.h"
 #include "core/ring_logger.h"
 #include "core/sml_parser.h"
 #include <stddef.h>
@@ -30,25 +31,23 @@ public:
     const uint8_t* rawBuffer() const { return rawBuf_; }
     size_t rawLength() const { return rawLen_; }
 
-    // Non-blocking IR PIN blinker (4 ASCII digits, cleared from RAM immediately on finish)
-    ErrorCode startPinSend(const char pin[4], bool enableInf, uint32_t nowMs);
-    bool isPinBusy() const { return pinState_ != PinState::Idle; }
+    // Non-blocking IR PIN blinker (4 ASCII digits, cleared from RAM immediately after digit 4)
+    ErrorCode startPinSend(const char pin[4], bool enableInf, bool disablePin,
+                           uint8_t infStepsOverride, uint32_t nowMs);
+    bool isPinBusy() const { return pinSeq_.isActive(); }
+    bool isPinVerifying() const { return pinVerifying_; }
+    const char* pinStateName() const;
+    const char* pinResultName() const;
 
 private:
-    enum class PinState : uint8_t {
-        Idle = 0,
-        WakeOn,
-        WakeOff,
-        DigitOn,
-        DigitOff,
-        InterDigit,
-        InfOn,
-        Done
+    enum class PinResult : uint8_t {
+        None = 0,
+        Ok,
+        Failed
     };
 
     void openUart();
     void setTxLed(bool on);
-    void stepPinBlinker(uint32_t nowMs, uint32_t utcEpoch, uint32_t uptimeSec);
 
     RingLogger& logger_;
     const MeterProfile* profile_;
@@ -69,14 +68,13 @@ private:
     uint8_t rawBuf_[IR_RAW_CAPTURE_MAX];
     size_t rawLen_;
 
-    // Non-blocking PIN state machine
-    PinState pinState_;
-    uint8_t pinDigits_[4];
-    bool pinEnableInf_;
-    uint8_t pinWakeLeft_;
-    uint8_t pinDigitIdx_;
-    uint8_t pinPulsesLeft_;
-    uint32_t pinNextMs_;
+    // Non-blocking PIN sequencer & post-send SML verification
+    PinSequencer pinSeq_;
+    PinResult pinResult_;
+    bool pinVerifying_;
+    bool pinExpectExtended_;
+    uint32_t pinVerifyStartMs_;
+    uint32_t pinVerifyStartFrames_;
 };
 
 } // namespace lumiwatt

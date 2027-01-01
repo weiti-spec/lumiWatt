@@ -168,6 +168,10 @@ void WebServerApp::handleStatus() {
     m["exportKwh"] = r.exportKwh;
     m["pinOrInfLikelyInactive"] = r.pinOrInfLikelyInactive;
 
+    JsonObject p = doc["pin"].to<JsonObject>();
+    p["state"] = ir_.pinStateName();
+    p["result"] = ir_.pinResultName();
+
     JsonObject w = doc["wifi"].to<JsonObject>();
     char ipBuf[20], apIpBuf[20];
     wifi_.ipString(ipBuf, sizeof(ipBuf));
@@ -436,7 +440,13 @@ void WebServerApp::handlePinSend() {
         return;
     }
     const bool enableInf = doc["enableInf"] | true;
-    const ErrorCode err = ir_.startPinSend(pin, enableInf, millis());
+    const bool disablePin = doc["disablePin"] | false;
+    const int rawSteps = doc["infSteps"] | 0;
+    if (rawSteps < 0 || rawSteps > 20) {
+        sendJsonError(400, ErrorCode::InvalidArgument);
+        return;
+    }
+    const ErrorCode err = ir_.startPinSend(pin, enableInf, disablePin, static_cast<uint8_t>(rawSteps), millis());
     if (err != ErrorCode::Ok) {
         sendJsonError(err == ErrorCode::PinBusy ? 409 : 400, err);
         return;

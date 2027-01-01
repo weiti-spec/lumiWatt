@@ -238,6 +238,30 @@
       $('total-import').textContent = m.hasImport ? nf3.format(m.importKwh) : '—';
       $('total-export').textContent = m.hasExport ? nf3.format(m.exportKwh) : '—';
       $('export-card').hidden = !!s.hideExportInUi;
+
+      const pinInfo = s.pin || {};
+      const pinStatus = $('pin-status');
+      const pinBtn = document.querySelector('#pin-form button[type="submit"]');
+      if (pinInfo.state === 'sending') {
+        pinStatus.textContent = t('settings.pin.status_sending');
+        pinStatus.hidden = false;
+        if (pinBtn) pinBtn.disabled = true;
+      } else if (pinInfo.state === 'verifying') {
+        pinStatus.textContent = t('settings.pin.status_verifying');
+        pinStatus.hidden = false;
+        if (pinBtn) pinBtn.disabled = true;
+      } else {
+        if (pinBtn) pinBtn.disabled = false;
+        if (pinInfo.result === 'ok') {
+          pinStatus.textContent = t('settings.pin.status_ok');
+          pinStatus.hidden = false;
+        } else if (pinInfo.result === 'failed') {
+          pinStatus.textContent = t('settings.pin.status_failed');
+          pinStatus.hidden = false;
+        } else {
+          pinStatus.hidden = true;
+        }
+      }
     } catch (err) {
       showBanner(err.message, true);
     }
@@ -467,7 +491,12 @@
       await api('/api/pin/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin, enableInf: $('pin-inf').checked })
+        body: JSON.stringify({
+          pin,
+          enableInf: $('pin-inf').checked,
+          disablePin: $('pin-disable').checked,
+          infSteps: Number($('pin-steps').value) || 0
+        })
       });
       $('pin-input').value = '';
       showBanner(t('settings.pin.sent'));
