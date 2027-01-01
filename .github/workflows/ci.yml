@@ -33,6 +33,11 @@ jobs:
       - name: Check i18n completeness (de, en, fr, es, it)
         run: python scripts/test_i18n.py
 
+      - name: Validate OKF v0.2 wiki
+        run: |
+          python scripts/validate_wiki.py --self-test
+          python scripts/validate_wiki.py
+
       - name: Run native C++ unit tests
         run: pio test -e native
 

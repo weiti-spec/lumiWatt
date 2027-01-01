@@ -4,7 +4,7 @@ Schlanke, spezialisierte Open-Source-Firmware für IR-Stromzähler-Leseköpfe au
 
 LumiWatt ersetzt umständliche Tasmota-SML-Skripte durch eine übersichtliche Plug-&-Play-Lösung mit lokaler Weboberfläche, 24h-Verlauf und direkter Home-Assistant-Integration.
 
-> **Status:** Firmware **v0.1.3** implementiert — Architektur- und Funktionskonzept unter [docs/concept/conzept_v.3.md](docs/concept/conzept_v.3.md), Entwickler-Wiki unter [docs/wiki/INDEX.md](docs/wiki/INDEX.md).
+> **Status:** Firmware **v0.1.3** implementiert — Entwickler-Wiki (OKF v0.2) unter [docs/wiki/index.md](docs/wiki/index.md), Agenten-Schema unter [AGENTS.md](AGENTS.md), Original-Konzept (Rohquelle) unter [docs/raw/concept/conzept_v.3.md](docs/raw/concept/conzept_v.3.md).
 
 ## Geplante Kernfunktionen
 
@@ -93,8 +93,9 @@ Im Tab **USB-Stick / Datei** lässt sich die (gepatchte) `.bin`-Datei per Speich
 ### 5. Selbst bauen & testen (Entwickler)
 
 ```sh
-# i18n-Vollständigkeit prüfen (de, en, fr, es, it)
+# i18n-Vollständigkeit prüfen (de, en, fr, es, it) und OKF-v0.2-Wiki validieren
 python scripts/test_i18n.py
+python scripts/validate_wiki.py
 
 # Native C++-Unit-Tests (1 MB & 512 KB Flash-Layout: SML/D0, CRC, Config, History, UTC)
 pio test -e native -e native_512k
@@ -149,5 +150,8 @@ Alle unterstützten ESP-01-Modelle nutzen die standardmäßige Volkszähler-komp
 
 ## Dokumentation
 
-- [Konzept v3 (docs/concept/conzept_v.3.md)](docs/concept/conzept_v.3.md)
-- [ADR-0001: Projekt-, Architektur- und Qualitätsstandards (docs/adr/ADR-0001-projektstandards.md)](docs/adr/ADR-0001-projektstandards.md)
+- [Entwickler-Wiki (OKF v0.2): docs/wiki/index.md](docs/wiki/index.md)
+- [Wiki-Änderungsprotokoll: docs/wiki/log.md](docs/wiki/log.md)
+- [Agenten-Schema & LLM-Wiki-Workflows (AGENTS.md)](AGENTS.md)
+- [ADR-0001: Projekt-, Architektur- und Qualitätsstandards](docs/wiki/decisions/adr-0001-project-standards.md)
+- [Original-Konzept v3 (unveränderliche Rohquelle)](docs/raw/concept/conzept_v.3.md)
